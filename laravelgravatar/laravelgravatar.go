@@ -31,10 +31,6 @@ import (
 	"go.laravel.com/httpclient"
 )
 
-// ErrUnknownGroup is returned when a requested named configuration group does
-// not exist.
-var ErrUnknownGroup = errors.New("laravelgravatar: unknown config group")
-
 // Package installs Gravatar defaults, named configuration groups, and the
 // gravatar view function on a Laravel for Go application. Its zero value
 // installs the upstream defaults plus any GRAVATAR_* environment variables.
@@ -137,7 +133,7 @@ func (s service) group(name string) (gravatar.Gravatar, error) {
 	}
 	g, ok := s.groups[name]
 	if !ok {
-		return gravatar.Gravatar{}, fmt.Errorf("%w: %q", ErrUnknownGroup, name)
+		return gravatar.Gravatar{}, fmt.Errorf("%w: %q", gravatar.ErrUnknownGroup, name)
 	}
 	return g, nil
 }
@@ -166,7 +162,7 @@ func From(ctx context.Context) gravatar.Gravatar {
 
 // Group returns the named configuration group installed on ctx's Laravel
 // application. Passing "" or "default" returns the default group. Unknown group
-// names return [ErrUnknownGroup]. Like [From], it panics if ctx has no
+// names return [gravatar.ErrUnknownGroup]. Like [From], it panics if ctx has no
 // application scope or [Package] was not registered.
 func Group(ctx context.Context, name string) (gravatar.Gravatar, error) {
 	return laravel.ServicesOf[service](ctx).group(name)

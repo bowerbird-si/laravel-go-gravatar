@@ -28,7 +28,7 @@ func Size(px int) Option {
 			return nil
 		}
 		if px < MinSize || px > MaxSize {
-			return fmt.Errorf("%w: size %d out of range [%d, %d]", ErrInvalidOption, px, MinSize, MaxSize)
+			return fmt.Errorf("%w %d: must be 0 or between %d and %d", ErrInvalidSize, px, MinSize, MaxSize)
 		}
 		cfg.size = px
 		return nil
@@ -87,21 +87,20 @@ func BaseURL(u string) Option {
 }
 
 // MaxRating sets the maximum content rating (PHP maximumRating, r query
-// parameter). The value is lowercased and checked against g, pg, r, and x.
-// Passing "" omits the r parameter.
+// parameter). It must be exactly "g", "pg", "r", or "x": like PHP, the
+// comparison is case-sensitive, so "PG" is an error rather than being
+// normalised. Passing "" omits the r parameter.
 func MaxRating(r Rating) Option {
 	return Option{apply: func(cfg *config) error {
-		if r == "" {
+		switch r {
+		case "":
 			cfg.rating = ""
 			return nil
-		}
-		lower := Rating(asciiLower(string(r)))
-		switch lower {
 		case RatingG, RatingPG, RatingR, RatingX:
-			cfg.rating = lower
+			cfg.rating = r
 			return nil
 		default:
-			return fmt.Errorf("%w: unsupported rating %q", ErrInvalidOption, r)
+			return fmt.Errorf("%w %q: must be g, pg, r, or x", ErrInvalidRating, r)
 		}
 	}}
 }
@@ -193,7 +192,7 @@ func validateExtension(ext string) (string, error) {
 	case "jpg", "jpeg", "png", "gif", "webp":
 		return lower, nil
 	default:
-		return "", fmt.Errorf("%w: unsupported extension %q", ErrInvalidOption, ext)
+		return "", fmt.Errorf("%w %q: must be jpg, jpeg, png, gif, or webp", ErrInvalidExtension, ext)
 	}
 }
 
@@ -217,54 +216,54 @@ func validateFallback(value string) (string, error) {
 
 func validateFallbackURL(raw string) error {
 	if len(raw) > maxFallbackURLLen {
-		return fmt.Errorf("%w: fallback URL exceeds %d bytes", ErrInvalidOption, maxFallbackURLLen)
+		return fmt.Errorf("%w: fallback URL exceeds %d bytes", ErrInvalidFallback, maxFallbackURLLen)
 	}
 	if hasForbiddenURLChars(raw) {
-		return fmt.Errorf("%w: fallback URL contains invalid characters", ErrInvalidOption)
+		return fmt.Errorf("%w: fallback URL contains invalid characters", ErrInvalidFallback)
 	}
 	scheme, rest, ok := strings.Cut(raw, "://")
 	if !ok {
-		return fmt.Errorf("%w: invalid fallback", ErrInvalidOption)
+		return fmt.Errorf("%w: neither a default image nor a URL", ErrInvalidFallback)
 	}
 	lowerScheme := asciiLower(scheme)
 	if lowerScheme != "http" && lowerScheme != "https" {
-		return fmt.Errorf("%w: fallback URL scheme must be http or https", ErrInvalidOption)
+		return fmt.Errorf("%w: fallback URL scheme must be http or https", ErrInvalidFallback)
 	}
 	if !strings.Contains(rest, "/") {
-		return fmt.Errorf("%w: fallback URL must include a path", ErrInvalidOption)
+		return fmt.Errorf("%w: fallback URL must include a path", ErrInvalidFallback)
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return fmt.Errorf("%w: invalid fallback URL", ErrInvalidOption)
+		return fmt.Errorf("%w: malformed URL", ErrInvalidFallback)
 	}
 	if parsed.Opaque != "" || parsed.User != nil {
-		return fmt.Errorf("%w: fallback URL must not include userinfo or opaque form", ErrInvalidOption)
+		return fmt.Errorf("%w: fallback URL must not include userinfo or opaque form", ErrInvalidFallback)
 	}
-	if err := validateHostPort(parsed); err != nil {
+	if err := validateHostPort(parsed, ErrInvalidFallback); err != nil {
 		return err
 	}
 	if parsed.Path == "" {
-		return fmt.Errorf("%w: fallback URL must include a path", ErrInvalidOption)
+		return fmt.Errorf("%w: fallback URL must include a path", ErrInvalidFallback)
 	}
 	return nil
 }
 
 func validateBaseURL(raw string) (string, error) {
 	if raw == "" || hasForbiddenURLChars(raw) {
-		return "", fmt.Errorf("%w: invalid base URL", ErrInvalidOption)
+		return "", fmt.Errorf("%w: empty or contains invalid characters", ErrInvalidBaseURL)
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("%w: invalid base URL", ErrInvalidOption)
+		return "", fmt.Errorf("%w: malformed URL", ErrInvalidBaseURL)
 	}
 	lowerScheme := asciiLower(parsed.Scheme)
 	if lowerScheme != "http" && lowerScheme != "https" {
-		return "", fmt.Errorf("%w: base URL scheme must be http or https", ErrInvalidOption)
+		return "", fmt.Errorf("%w: base URL scheme must be http or https", ErrInvalidBaseURL)
 	}
 	if parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
-		return "", fmt.Errorf("%w: base URL must not contain userinfo, query, fragment, or opaque form", ErrInvalidOption)
+		return "", fmt.Errorf("%w: base URL must not contain userinfo, query, fragment, or opaque form", ErrInvalidBaseURL)
 	}
-	if err := validateHostPort(parsed); err != nil {
+	if err := validateHostPort(parsed, ErrInvalidBaseURL); err != nil {
 		return "", err
 	}
 	parsed.Scheme = lowerScheme
@@ -279,23 +278,26 @@ func validateBaseURL(raw string) (string, error) {
 	return parsed.String(), nil
 }
 
-func validateHostPort(parsed *url.URL) error {
+// validateHostPort checks the host and port of parsed. invalid is the sentinel
+// the caller reports: a host problem is a fallback problem or a base URL
+// problem depending on which option supplied the URL.
+func validateHostPort(parsed *url.URL, invalid error) error {
 	if parsed.Host == "" || strings.HasSuffix(parsed.Host, ":") {
-		return fmt.Errorf("%w: URL host is empty or has empty port", ErrInvalidOption)
+		return fmt.Errorf("%w: host is empty or port is empty", invalid)
 	}
 	host := parsed.Hostname()
 	if host == "" {
-		return fmt.Errorf("%w: URL hostname is empty", ErrInvalidOption)
+		return fmt.Errorf("%w: hostname is empty", invalid)
 	}
 	if port := parsed.Port(); port != "" {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {
-			return fmt.Errorf("%w: invalid URL port", ErrInvalidOption)
+			return fmt.Errorf("%w: invalid port %q", invalid, port)
 		}
 	}
 	if strings.HasPrefix(parsed.Host, "[") {
 		if net.ParseIP(host) == nil {
-			return fmt.Errorf("%w: invalid IP literal host", ErrInvalidOption)
+			return fmt.Errorf("%w: invalid IP literal host", invalid)
 		}
 		return nil
 	}
@@ -303,7 +305,7 @@ func validateHostPort(parsed *url.URL) error {
 		return nil
 	}
 	if !validURLHost(host) {
-		return fmt.Errorf("%w: invalid URL hostname", ErrInvalidOption)
+		return fmt.Errorf("%w: invalid hostname", invalid)
 	}
 	return nil
 }

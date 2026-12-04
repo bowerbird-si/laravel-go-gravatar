@@ -70,15 +70,42 @@ const (
 )
 
 // Sentinel errors returned by this package. Check with errors.Is.
+//
+// Each invalid-option error also matches [ErrInvalidOption], so a caller can
+// handle any bad option alike or tell one kind from another.
 var (
 	// ErrInvalidEmail reports that an email address failed validation.
 	// Error messages never contain the email address.
 	ErrInvalidEmail = errors.New("gravatar: invalid email address")
 	// ErrInvalidOption reports an invalid or nil configuration option.
 	ErrInvalidOption = errors.New("gravatar: invalid option")
+	// ErrInvalidSize reports a size that is negative or above [MaxSize].
+	ErrInvalidSize = optionError{"size"}
+	// ErrInvalidRating reports a maximum rating other than g, pg, r, and x.
+	ErrInvalidRating = optionError{"rating"}
+	// ErrInvalidExtension reports a file extension that is not a JPEG, PNG,
+	// GIF, or WebP name.
+	ErrInvalidExtension = optionError{"extension"}
+	// ErrInvalidFallback reports a fallback that is neither a Gravatar default
+	// image, "404", nor an acceptable http or https URL.
+	ErrInvalidFallback = optionError{"fallback"}
+	// ErrInvalidBaseURL reports a base URL that is not an absolute http or
+	// https URL without userinfo, query, or fragment.
+	ErrInvalidBaseURL = optionError{"base URL"}
+	// ErrUnknownGroup reports a named configuration group that is not defined.
+	// PHP throws a TypeError for it on PHP 8.
+	ErrUnknownGroup = errors.New("gravatar: unknown config group")
 	// ErrUnexpectedStatus reports that Exists received an HTTP status other than 200 or 404.
 	ErrUnexpectedStatus = errors.New("gravatar: unexpected response status")
 )
+
+// optionError is an invalid-option error of one kind. It matches both itself
+// and [ErrInvalidOption].
+type optionError struct{ kind string }
+
+func (e optionError) Error() string { return "gravatar: invalid " + e.kind }
+
+func (optionError) Is(target error) bool { return target == ErrInvalidOption }
 
 const (
 	userAgent        = "laravel-go-gravatar"

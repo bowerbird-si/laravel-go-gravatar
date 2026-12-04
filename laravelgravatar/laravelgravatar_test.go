@@ -51,7 +51,7 @@ func routes() laravel.Routes {
 			name := r.URL.Query().Get("name")
 			g, err := laravelgravatar.Group(r, name)
 			if err != nil {
-				if errors.Is(err, laravelgravatar.ErrUnknownGroup) {
+				if errors.Is(err, gravatar.ErrUnknownGroup) {
 					return web.Text("unknown-group")
 				}
 				return web.Fail(err)
