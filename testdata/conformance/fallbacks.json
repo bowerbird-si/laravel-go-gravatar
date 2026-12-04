@@ -1,0 +1,602 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "arg_separator": "&",
+        "packages": {
+            "creativeorange/gravatar": "v1.0.26",
+            "egulias/email-validator": "4.0.5",
+            "laravel/framework": "v13.45.0"
+        },
+        "extensions": {
+            "filter": "8.5.12",
+            "hash": "8.5.12",
+            "mbstring": "8.5.12",
+            "pcre": "8.5.12"
+        }
+    },
+    "group": "fallbacks",
+    "cases": [
+        {
+            "id": "fallback-fluent-mp",
+            "description": "Fluent fallback('mp') sets d=mp.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "mp"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-mm-alias",
+            "description": "Fluent fallback('mm') normalizes legacy 'mm' to 'mp'.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "mm"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-config-mm-unchanged",
+            "description": "Configured fallback='mm' is not normalized in PHP and emits d=mm.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "mm"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mm&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-identicon",
+            "description": "Fluent fallback('identicon') sets d=identicon.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "identicon"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=identicon&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-monsterid",
+            "description": "Fluent fallback('monsterid') sets d=monsterid.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "monsterid"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=monsterid&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-wavatar",
+            "description": "Fluent fallback('wavatar') sets d=wavatar.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "wavatar"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=wavatar&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-retro",
+            "description": "Fluent fallback('retro') sets d=retro.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "retro"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=retro&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-robohash",
+            "description": "Fluent fallback('robohash') sets d=robohash.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "robohash"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=robohash&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-blank",
+            "description": "Fluent fallback('blank') sets d=blank.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "blank"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=blank&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-404-rejected",
+            "description": "PHP fluent fallback('404') is not in the allowlist and falls back to config.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "404"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-config-404-accepted",
+            "description": "Configured fallback='404' emits d=404.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "404"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=404&r=g"
+            }
+        },
+        {
+            "id": "fallback-config-initials-passthrough",
+            "description": "Configured fallback='initials' passes through unvalidated in PHP.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "initials"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=initials&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-uppercase-invalid",
+            "description": "Fluent fallback('MP') is case-sensitive and ignored in PHP.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "MP"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-invalid-word",
+            "description": "Fluent fallback('not-a-fallback') is ignored and reloads config default in PHP.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "not-a-fallback"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-https-url-with-path",
+            "description": "Valid HTTPS fallback URL with path is accepted and RFC 1738 encoded.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com/images/avatar.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2Fimages%2Favatar.jpg&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-http-url-with-root-slash",
+            "description": "Valid HTTP fallback URL with root '/' path is accepted.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "http://example.com/"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=http%3A%2F%2Fexample.com%2F&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-uppercase-scheme-host",
+            "description": "Valid HTTPS URL with uppercase scheme/host is preserved verbatim before encoding.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "HTTPS://Example.COM/Avatar.PNG"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=HTTPS%3A%2F%2FExample.COM%2FAvatar.PNG&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-punycode-url",
+            "description": "Valid punycode HTTPS URL with path is accepted.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://xn--r8jz45g.xn--zckzah/avatar.png"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fxn--r8jz45g.xn--zckzah%2Favatar.png&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-unicode-url-rejected",
+            "description": "Unencoded Unicode URL is rejected by PHP filter_var.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://例え.テスト/画像.png"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-missing-path",
+            "description": "URL without a path is rejected by FILTER_FLAG_PATH_REQUIRED.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-slash-only-in-query",
+            "description": "A slash inside the query string does not satisfy the path requirement.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com?a=/b"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-slash-only-in-fragment",
+            "description": "A slash inside the fragment does not satisfy the path requirement.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com#a/b"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-userinfo-php-accepts",
+            "description": "PHP filter_var accepts embedded credentials in fallback URLs.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://user:pass@example.com/avatar.png"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fuser%3Apass%40example.com%2Favatar.png&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-malformed-percent-php-accepts",
+            "description": "PHP filter_var accepts malformed percent escapes such as %zz.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com/%zz.png"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2F%25zz.png&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-javascript-scheme-php-accepts",
+            "description": "PHP filter_var unsafely accepts javascript://a/b.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "javascript://a/b"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=javascript%3A%2F%2Fa%2Fb&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-file-scheme-php-accepts",
+            "description": "PHP filter_var unsafely accepts file:///etc/passwd.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "file:///etc/passwd"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=file%3A%2F%2F%2Fetc%2Fpasswd&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-ftp-scheme-php-accepts",
+            "description": "PHP filter_var unsafely accepts ftp://example.com/a.jpg.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "ftp://example.com/a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=ftp%3A%2F%2Fexample.com%2Fa.jpg&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-mailto-scheme-php-accepts",
+            "description": "PHP filter_var unsafely accepts mailto:a@b.c/d.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "mailto:a@b.c/d"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mailto%3Aa%40b.c%2Fd&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-relative-scheme-rejected",
+            "description": "Protocol-relative URL //example.com/a.jpg is rejected.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "//example.com/a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-large-octets-php-accepts",
+            "description": "PHP filter_var accepts an out-of-range dotted-quad host.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://999.999.999.999/a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2F999.999.999.999%2Fa.jpg&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-trailing-dot-host",
+            "description": "Fully qualified host with a trailing dot is accepted.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com./a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com.%2Fa.jpg&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-port-out-of-range-rejected",
+            "description": "Port above 65535 is rejected.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com:65536/a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-leading-dot-host-rejected",
+            "description": "Host starting with a dot is rejected.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://.example.com/a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-underscore-host-rejected",
+            "description": "Underscore in the host is rejected.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://exa_mple.com/a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-root-path-only",
+            "description": "A URL whose path is only the root slash is accepted.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com/"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2F&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-ipv6-literal-host",
+            "description": "IPv6 literal host with a port is accepted.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "http://[::1]:8080/avatar.png"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=http%3A%2F%2F%5B%3A%3A1%5D%3A8080%2Favatar.png&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-url-percent-encoded-path",
+            "description": "Percent-encoded path is accepted and kept as written.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com/a%20b.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2Fa%2520b.jpg&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-empty-string",
+            "description": "Empty string is ignored and reloads config default in PHP.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": ""
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-leading-space",
+            "description": "A URL with a leading space is rejected by filter_var.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": " https://example.com/a.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-trailing-newline",
+            "description": "A URL with a trailing newline is rejected by filter_var.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com/a.jpg\n"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "fallback-fluent-punycode-emoji-domain",
+            "description": "Punycode emoji IDN domain with path is accepted.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://xn--e28h/a.png"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fxn--e28h%2Fa.png&r=g"
+            }
+        }
+    ]
+}

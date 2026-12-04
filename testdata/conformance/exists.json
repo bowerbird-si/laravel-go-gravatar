@@ -1,0 +1,195 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "arg_separator": "&",
+        "packages": {
+            "creativeorange/gravatar": "v1.0.26",
+            "egulias/email-validator": "4.0.5",
+            "laravel/framework": "v13.45.0"
+        },
+        "extensions": {
+            "filter": "8.5.12",
+            "hash": "8.5.12",
+            "mbstring": "8.5.12",
+            "pcre": "8.5.12"
+        }
+    },
+    "group": "exists",
+    "cases": [
+        {
+            "id": "exists-200-ok",
+            "description": "HTTP 200 OK returns int(9) (truthy strpos offset) in PHP and probes with d=404.",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "headers": [
+                    "HTTP/1.1 200 OK"
+                ]
+            },
+            "php": {
+                "ok": true,
+                "php_type": "int",
+                "value": 9,
+                "requested_url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-404-not-found",
+            "description": "HTTP 404 Not Found returns false in PHP.",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "headers": [
+                    "HTTP/1.1 404 Not Found"
+                ]
+            },
+            "php": {
+                "ok": true,
+                "php_type": "bool",
+                "value": false,
+                "requested_url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-302-then-200",
+            "description": "PHP only checks $headers[0], so 302 followed by 200 returns false.",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "headers": [
+                    "HTTP/1.1 302 Found",
+                    "HTTP/1.1 200 OK"
+                ]
+            },
+            "php": {
+                "ok": true,
+                "php_type": "bool",
+                "value": false,
+                "requested_url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-500-server-error",
+            "description": "HTTP 500 returns false in PHP.",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "headers": [
+                    "HTTP/1.1 500 Internal Server Error"
+                ]
+            },
+            "php": {
+                "ok": true,
+                "php_type": "bool",
+                "value": false,
+                "requested_url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-5200-substring-quirk",
+            "description": "PHP strpos($headers[0], '200') matches substring '200' inside status 5200 and returns int(10).",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "headers": [
+                    "HTTP/1.1 5200 Custom"
+                ]
+            },
+            "php": {
+                "ok": true,
+                "php_type": "int",
+                "value": 10,
+                "requested_url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-network-failure-false",
+            "description": "When get_headers() returns false on transport error, PHP silently returns false.",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "headers": false
+            },
+            "php": {
+                "ok": true,
+                "php_type": "bool",
+                "value": false,
+                "requested_url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-secure-config-preserved",
+            "description": "exists() preserves secure=true, size, maximumRating, and forceExtension from default config.",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "config": {
+                    "default": {
+                        "size": 128,
+                        "secure": true,
+                        "maximumRating": "pg",
+                        "forceExtension": "png"
+                    }
+                },
+                "headers": [
+                    "HTTP/1.1 200 OK"
+                ]
+            },
+            "php": {
+                "ok": true,
+                "php_type": "int",
+                "value": 9,
+                "requested_url": "https://secure.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.png?s=128&d=404&r=pg",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-force-default-bug",
+            "description": "PHP keeps forceDefault=true from default config during exists(), emitting d=404&forcedefault=y.",
+            "input": {
+                "op": "exists",
+                "email": "someone@example.com",
+                "config": {
+                    "default": {
+                        "forceDefault": true
+                    }
+                },
+                "headers": [
+                    "HTTP/1.1 404 Not Found"
+                ]
+            },
+            "php": {
+                "ok": true,
+                "php_type": "bool",
+                "value": false,
+                "requested_url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g&forcedefault=y",
+                "request_count": 1
+            }
+        },
+        {
+            "id": "exists-invalid-email-throws",
+            "description": "exists() validates the email before making any HTTP request.",
+            "input": {
+                "op": "exists",
+                "email": "not-an-email",
+                "headers": [
+                    "HTTP/1.1 200 OK"
+                ]
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address",
+                "request_count": 0
+            }
+        }
+    ]
+}

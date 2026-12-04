@@ -1,0 +1,3298 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "arg_separator": "&",
+        "packages": {
+            "creativeorange/gravatar": "v1.0.26",
+            "egulias/email-validator": "4.0.5",
+            "laravel/framework": "v13.45.0"
+        },
+        "extensions": {
+            "filter": "8.5.12",
+            "hash": "8.5.12",
+            "mbstring": "8.5.12",
+            "pcre": "8.5.12"
+        }
+    },
+    "group": "emails",
+    "cases": [
+        {
+            "id": "email-valid-simple",
+            "description": "Standard lowercase ASCII email.",
+            "input": {
+                "op": "get",
+                "email": "user@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/b4c9a289323b21a01c3e940f150eb9b8c542587f1abfd8f0e1cc1ffc5e475514.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-uppercase",
+            "description": "Uppercase ASCII email validates; the hash uses the lowercased form.",
+            "input": {
+                "op": "get",
+                "email": "USER@EXAMPLE.COM"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/b4c9a289323b21a01c3e940f150eb9b8c542587f1abfd8f0e1cc1ffc5e475514.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-mixed-case",
+            "description": "Mixed case ASCII email validates.",
+            "input": {
+                "op": "get",
+                "email": "User.Name@Example.COM"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ff11779f1afd0f200631b31b3063afee6070f12eb47da2d9a20e6d82a1816386.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-plus-tag",
+            "description": "Plus subaddressing is valid.",
+            "input": {
+                "op": "get",
+                "email": "user+tag@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/80e9aafb240be8b158f55455c7b056ac48d1cb9fe4d0bd7e244e0f26547d7dce.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-dotted-local",
+            "description": "Dots inside the local part are valid.",
+            "input": {
+                "op": "get",
+                "email": "first.last@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ed54043dc26abe52005ca8de7f530026bb4773f53e7a6effc7a520944bab01ad.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-many-dots",
+            "description": "Many single dots in the local part are valid.",
+            "input": {
+                "op": "get",
+                "email": "a.b.c.d.e@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/58c27be3f8372161ccd54d8fac232999bf784832795db5f31c141b77c1c6fdd0.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-underscore-local",
+            "description": "Underscore is allowed in the local part.",
+            "input": {
+                "op": "get",
+                "email": "user_name@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/8a4f414c0197f080358455a760679b41c7d64c266ded988d865bfaf887e45c00.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-hyphen-local",
+            "description": "Hyphen is allowed in the local part.",
+            "input": {
+                "op": "get",
+                "email": "user-name@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/4ae064ccee07cee6eeffef47adfa99745596a0195d8c519127a752b9d10e4b13.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-numeric-local",
+            "description": "Numeric local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "12345@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/925a2a0e4f9c82121e46c605bd86def4f47b00d60055777cd0deba326640159b.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-numeric-domain",
+            "description": "All-numeric domain labels are valid.",
+            "input": {
+                "op": "get",
+                "email": "user@123.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/f654234e19bb4fed6f75e770137da20e5f1a8c97165dd8e7d7243fba25d55d38.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-numeric-domain-only",
+            "description": "A single numeric label as domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@123"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/dcb694aa0322f143ed970e275c807bf123bd5db4f73140b94ccc757f42dc8043.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-single-label-domain",
+            "description": "Single-label domain such as localhost is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@localhost"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/2627500e1490dfc29f33716febdab8cddfa16a51d113cd4c2ad24eb796b751f6.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-two-label-short",
+            "description": "Two-character domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/e209b08e394942950e20923f708ac552bc404cd229fdd3fb7305381f3a3098b2.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-long-tld",
+            "description": "Long TLD such as .museum is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@example.museum"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/d7a3b38f9e800e4ad217622034ffe34ce7e6845e55b1f51acf5bc7549da2abe7.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-country-tld",
+            "description": "Country-code TLD is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@example.co.uk"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/48ca2d766cac330fa5497485dbca32b7d4d316774ea329edb53ea3369ff340f4.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-deep-subdomain",
+            "description": "Deep subdomain chain is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@mail.sub.example.co.uk"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/6074d88382f0e533c91ab6e7e3faeb49a315ab869ec2b5d1da93874bf297b86b.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-rfc-atext-all",
+            "description": "Every RFC 5322 atext character in the local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "a!#$%&'*+-/=?^_`{|}~@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/0a030ef1be086e249466bb5631c7ec08f3f3b91321fb3445773f485d7609f7bf.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-apostrophe-local",
+            "description": "Unquoted apostrophe is atext and valid.",
+            "input": {
+                "op": "get",
+                "email": "a'@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/a35e580979c78554c5c19576922688af4d6b9091de5f86c52c152c2b4b13f58c.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-single-char",
+            "description": "One-character local and domain.",
+            "input": {
+                "op": "get",
+                "email": "a@b"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/7508d8b5018ea640b85269861a101203f0c26900555268e930025dac844b0f35.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-hyphenated-domain",
+            "description": "Hyphen inside a domain label is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@my-site.example"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/1b3fa5be75b6202edd44e1d445b30a89f435f08bebcdb19b09514f99193db879.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-trailing-hyphen-digit",
+            "description": "Label ending with hyphen then digit is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c-1"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/dcdc8ebe54fb0981bde47eb265dd151fe6177615b16b431020b60f853fdf0b5a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-braces-local",
+            "description": "Curly braces are atext.",
+            "input": {
+                "op": "get",
+                "email": "a{1}@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/b4da5e080957de3073fcf6afba1e7487fa3167012eec061862b43f6cdc44880e.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-slash-local",
+            "description": "Slash is atext.",
+            "input": {
+                "op": "get",
+                "email": "a/b@c.d"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/d9c076d374a6e51a1cd9dd235f53ab420862083658f61e8f2df42586211d8ee2.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-equals-local",
+            "description": "Equals is atext.",
+            "input": {
+                "op": "get",
+                "email": "user=name@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/13d72186ab9bdba98010ef7278056126ccfd4c676cb530d3aa1f1011170e2dd8.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-tilde-local",
+            "description": "Tilde is atext.",
+            "input": {
+                "op": "get",
+                "email": "user~name@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ca3e5f6afaa3800e74481bc2fc9b2245e31a6aa2b9d0fee1198e1488a0a2f2be.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-question-local",
+            "description": "Question mark is atext in the local part.",
+            "input": {
+                "op": "get",
+                "email": "a?@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/58b2ef47f46b43968ebc84491b306bae4d65b243c80d201b07d0c929b60f78b5.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-percent-local",
+            "description": "Percent sign is atext.",
+            "input": {
+                "op": "get",
+                "email": "a%@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/f31325d8f4bfabc069e0b786c32ea9e6b166c39a4ae538aa953ac70958fab997.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-ampersand-local",
+            "description": "Ampersand is atext.",
+            "input": {
+                "op": "get",
+                "email": "a&@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/696547c061716b3e5e258ab3df9a23fa464251ee28800c15990fb8195aab2fe1.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-hash-local",
+            "description": "Hash is atext.",
+            "input": {
+                "op": "get",
+                "email": "a#@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/489329fe0555b537db370797bf4161b342cf2933501737c9da6b788fd8a61632.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-dollar-local",
+            "description": "Dollar is atext.",
+            "input": {
+                "op": "get",
+                "email": "a$@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/a49bad2aead1c74e939117bdead69342dc388635117104a58d90a9989cf3173b.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-bang-local",
+            "description": "Exclamation mark is atext.",
+            "input": {
+                "op": "get",
+                "email": "a!@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/eac6f097576100183e0e81658c3ea0a4915bd02bdb693f33d6cf65962c8f582f.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-caret-local",
+            "description": "Caret is atext.",
+            "input": {
+                "op": "get",
+                "email": "a^@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/85c1b2595290eaebf72796b73d457472dbd3a6873bdfe02b069d14d639beb8ac.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-backtick-local",
+            "description": "Backtick is atext.",
+            "input": {
+                "op": "get",
+                "email": "a`@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/51ab8af38698c5a1b4d0edd5c68f3394cfd9e8a6b32717f2346e4b1528246e19.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-pipe-local",
+            "description": "Pipe is atext.",
+            "input": {
+                "op": "get",
+                "email": "a|@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/1f0b01226ae8479632eeec8ea9c8c25cdd626e0ed2ac0b3f5a1711844924c529.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-simple",
+            "description": "Quoted local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/9b705b230eae80527ba7d04b6782fc2e795e32a563a0327e0e8b7a5db159805c.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-empty-quoted-local",
+            "description": "An empty quoted local part: valid for Egulias, rejected by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "\"\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/aa988fb8294b9805bcb77cd10a270e367f155346c4ecec4471dee715d88aa3b4.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-space",
+            "description": "Quoted local part containing a space is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"john doe\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/a32a37bcd849fce231cbd8928916105b1901c478f309534a44e9c2a7688b2688.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-at",
+            "description": "Quoted local part containing an @ sign is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a@b\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/4c23f5302e53c11b577303720208daf25bf263cd376391fc55d8fc2e2d62e1e4.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-only-at",
+            "description": "Quoted local part that is just an @ sign is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"@\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/12cac0ff690a6d51ccf63b5f5a6f6e76730ad9acf79fcf80515812369812aab7.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-two-ats",
+            "description": "Quoted local part containing two @ signs is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"@@\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/dcfd407dab48c755a761d4aa99ac62a9975145e0f3372ea3f9a793484cbe0090.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-escaped-quote",
+            "description": "Quoted local part with an escaped double quote is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a\\\"b\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/b2ab5d463f85df5597c7110f62d4ed7a197e83e68aa02d3bf0aa36a785842c96.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-rejects-quoted-escaped-backslash",
+            "description": "A quoted local part ending in an escaped backslash: Egulias rejects it, RFC 5322 allows it.",
+            "input": {
+                "op": "get",
+                "email": "\"a\\\\\"@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-valid-quoted-leading-escaped-backslash",
+            "description": "Quoted local part starting with an escaped backslash is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"\\\\a\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/b297da5f30949b674c37a8fe84459016829da277155e1ffca20483ea65d06440.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-dot",
+            "description": "Quoted local part containing a dot is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a.b\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/51b97f856208ffcbb0a0cb109c28d2d32988b07adfc03eca797aff348241aa0c.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-consecutive-dots",
+            "description": "Quoted local part containing consecutive dots is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a..b\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/428d688e0d52a5566889665cf4feb2178a42f6c048920357bcd02f7f290b6745.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-parentheses",
+            "description": "Quoted local part containing parentheses is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a(b)\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/372c380a5b5417a37b76e9c28559f823fa2bf373defda501be92f4c386095ddc.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-comma",
+            "description": "Quoted local part containing a comma is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a,b\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/0d1bd57b6e2795977c44ea240b335ec0890d054db8b626315b9bf46068fc8a0c.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-colon",
+            "description": "Quoted local part containing a colon is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a:b\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/482677e3bfe84caec44f6a9c7ed7b771a062cc62bf0cdcab0e5d488683f0b37d.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-quoted-angle",
+            "description": "Quoted local part containing angle brackets is valid.",
+            "input": {
+                "op": "get",
+                "email": "\"a<b>\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ce1c8c2c3887e9db3e6e06dbd6c8929d15892fb57716a377407caf874e357262.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-unterminated-quote",
+            "description": "Unterminated quoted local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "\"a@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-stray-double-quote",
+            "description": "Unquoted double quote in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a\"@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-stray-escaped-quote",
+            "description": "An escaped quote outside a quoted string is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a\\\"@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-quoted-in-domain",
+            "description": "A quoted string in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@\"b\".c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-valid-single-quoted-local",
+            "description": "Single quotes are literal atext, so a single-quoted local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "'a'@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/caa8c526f571e83dd42f4bb6a55eb6504bc834f179ef5689dca51a46c71dac3b.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-local-uml",
+            "description": "Non-ASCII Latin letter in the local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "jörg@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/96949592d14b07f436cc55b814d947b0f00c805ee8c4c80fb8e1a1eff9a0fd12.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-local-cjk",
+            "description": "CJK local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "日本語@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/27a129f11766f47cac775d76c080f4cf55eb2f6bdd995f0007e8ce38fd242ccf.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-local-uppercase",
+            "description": "Non-ASCII uppercase stays as-is for hashing because strtolower is ASCII-only.",
+            "input": {
+                "op": "get",
+                "email": "JÖRG@EXAMPLE.COM"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/2ae93fca3c33a9a473806b6e2d8db2ed778fd0dc4c76b2400f5ac80c28540624.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-local-and-domain-uppercase",
+            "description": "Non-ASCII uppercase in both parts is left unchanged for hashing.",
+            "input": {
+                "op": "get",
+                "email": "Jörg@Örwell.example"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/baed8bf3e215556f3fc0c8d40d3429a0586156f35aa9d36c614fce0c957cae13.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain",
+            "description": "Unicode IDN domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@例え.テスト"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/c356ef3fd2afc63f4bcaad42a626ac46b87c829adcfcf6080dc64630fcb567f1.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain-german",
+            "description": "Unicode domain with umlaut is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@bücher.example"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/8fcf07c73b0c5159b815df5ce66491ad82c8ddf052849db5095c577c52f87381.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain-greek",
+            "description": "Greek IDN domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@παράδειγμα.δοκιμή"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/a49efdb8c1649652781736061841f9086fc823467d5ffccdd4baae3205b1f980.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain-cyrillic",
+            "description": "Cyrillic IDN domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "а@пример.рф"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/6ef558c330b5918e62a701ccc8e47348451ca8fd635f83570b14a922963b6a01.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain-chinese",
+            "description": "Chinese IDN domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@中国.中国"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/d766a07ccc3222ffc449b26fc73b8ae16feeb53f33b6662f0e1e9b6740a22bbc.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-punycode-domain",
+            "description": "Punycode IDN domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@xn--bcher-kva.example"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/db62323f2a86b51f9d021453bd387057b7d94e487e1ca0bc112fcff7f9784b22.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-punycode-domain-japanese",
+            "description": "Punycode form of a Japanese IDN is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@xn--r8jz45g.xn--zckzah"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/313fd78b85da8636aa872d498faa7f369a9025220abf9644226d410c457ff09c.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-punycode-domain-uppercase",
+            "description": "Uppercase punycode label is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@XN--BCHER-KVA.EXAMPLE"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ef83345aeee63349b2221a7e1975c381d7a61548502fcbd0cdb06eaca1a15801.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain-mixed",
+            "description": "Mixed ASCII and Unicode domain labels.",
+            "input": {
+                "op": "get",
+                "email": "a@例え.example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/f3d494e2fe8c5e5d4404562ee208984c8c6b7c2b7d9abadf73e7b67e41016654.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-combining-mark",
+            "description": "Decomposed e + combining acute in the local part is valid (no NFC normalization).",
+            "input": {
+                "op": "get",
+                "email": "é@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/df6ea88b1372b36da538b3761eb0117416134a293a131bf058d169e6a0a332f4.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-precomposed",
+            "description": "Precomposed é in the local part is valid; its hash differs from the decomposed form.",
+            "input": {
+                "op": "get",
+                "email": "é@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/f9b88c2435e5e8bfc2e25ff3716f6f22852c715f6cc6402b574a8bb597b68859.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-dotted-capital-i",
+            "description": "Dotted capital I (U+0130) is valid in the local part.",
+            "input": {
+                "op": "get",
+                "email": "İ@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/769e37c4d36bdcc26af9c08c0cc41032d12a73d7d51ac2345a62d29b53ad1d2b.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-dotless-i",
+            "description": "Dotless i (U+0131) is valid in the local part.",
+            "input": {
+                "op": "get",
+                "email": "ı@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/d5aaa914f2ce29d70537e50cd1f1393f7f2819b7f8bbafab95c735c99dd8370c.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-sharp-s",
+            "description": "Sharp s is valid in the local part.",
+            "input": {
+                "op": "get",
+                "email": "Straße@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/877f20e10f9eeef55d06f5b4e9f609e0345e4cffd43db5cccd905a0a9d848047.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-ss",
+            "description": "Single sharp s as local part.",
+            "input": {
+                "op": "get",
+                "email": "ß@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/187ff8d658aafee377ae732d0ab24ae7185126cb4b4cc85da5bc7f4f17376243.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-ligature",
+            "description": "Ligature ﬁ as local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "ﬁ@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/c32d0e821bc6e229597bda1c09a73d4aab051698ebed7e6be4c10fc707f0f5aa.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-circled-digit",
+            "description": "Circled digit one as local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "①@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/03092d0901b7be5b3ed1540a64d82e1fb485c25a7b2bc749d209204cd0cd4344.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-roman-numeral-domain",
+            "description": "Roman numeral label in the domain.",
+            "input": {
+                "op": "get",
+                "email": "a@Ⅻ.example"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/8967a9d217f6658cdd2868581af468193af766e99a67e6aad19ea611e0523faa.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-micro-sign",
+            "description": "Micro sign as local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "µ@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/15aa5b1ece694f59bf2cd0c292701a786212f7035417ee231ad08e794f459b57.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-greek-domain-punycodeless",
+            "description": "Greek letters as a domain label are valid.",
+            "input": {
+                "op": "get",
+                "email": "a@ü.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/2b0d39bc4125f1ff8e28fd817e458bf6f012d94a2c48890576dad7245dbcffa6.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain-with-umlaut-path",
+            "description": "Domain label containing an umlaut is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@exämple.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/dd354cf9157cf64f527d89b792c268a753a0cb78399f0c55bc0f7168facfb59e.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-rejects-emoji-local",
+            "description": "Emoji (astral-plane code point) in the local part is rejected by Egulias.",
+            "input": {
+                "op": "get",
+                "email": "😀@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-emoji-domain",
+            "description": "Emoji IDN domain is rejected by Egulias.",
+            "input": {
+                "op": "get",
+                "email": "a@😀.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-nbsp-local",
+            "description": "No-break space (U+00A0) in the local part: accepted by Egulias, rejected as whitespace by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a @b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/765d99e124a00022b77924ec94718d52bcaa91c98884e2e0ddf68a5be014bd35.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-nbsp-trailing",
+            "description": "A trailing no-break space (U+00A0): accepted by Egulias, rejected by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c "
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/f25ac28347b8eba0117125e37dd7727843920a754d1d20172e86eadf7e33ca7f.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-ideographic-space-local",
+            "description": "Ideographic space (U+3000) in the local part: accepted by Egulias, rejected by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a　@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/77d3ddefc351e7ed6ab1a21c24a7577d1a94eb238b4e6d744c81cee6f6ab8a5b.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-line-separator-local",
+            "description": "Line separator (U+2028): accepted by Egulias, rejected as whitespace by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a\u2028@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/e1b02cff0f29b651003e3764051ef86593a411e7912e90e1695c7b9fa7a41fb6.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-paragraph-separator-local",
+            "description": "Paragraph separator (U+2029): accepted by Egulias, rejected as whitespace by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a\u2029@b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ae2218d53b364bb1304684119b614c09695d335fca209a5e9212cd251963c5da.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-bidi-override-wrapped",
+            "description": "Bidi override characters around the address are rejected.",
+            "input": {
+                "op": "get",
+                "email": "‮a@b.c‬"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-zwsp-local",
+            "description": "Zero-width space (U+200B) in the local part: rejected by Egulias, accepted as a letter by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a​@b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-zwnj-local",
+            "description": "Zero-width non-joiner in the local part: rejected by Egulias, accepted by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a‌@b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-zwj-local",
+            "description": "Zero-width joiner in the local part: rejected by Egulias, accepted by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a‍@b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-bom-trailing",
+            "description": "Byte-order mark (U+FEFF) after the address: rejected by Egulias, accepted by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c﻿"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-bom-local",
+            "description": "Byte-order mark (U+FEFF) in the local part: rejected by Egulias, accepted by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a﻿@b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-bom-leading",
+            "description": "Byte-order mark before the local part: rejected by Egulias, accepted by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "﻿a@b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-c1-control-local",
+            "description": "C1 control character (U+0085) in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-nbsp-in-domain",
+            "description": "A no-break space inside a domain label: accepted by Egulias, rejected by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a@b .com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ebd805a79d29d38c6aa384794fb38b66fbc9c02cc2cb6f7d092431e31c4ba0b1.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-utf8-local",
+            "description": "Invalid UTF-8 byte in the local part.",
+            "input": {
+                "op": "get",
+                "email_hex": "61ff406578616d706c652e636f6d"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-utf8-domain",
+            "description": "Invalid UTF-8 byte in the domain.",
+            "input": {
+                "op": "get",
+                "email_hex": "614062ff"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-utf8-truncated",
+            "description": "Truncated multibyte sequence in the domain.",
+            "input": {
+                "op": "get",
+                "email_hex": "614062c3"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-utf8-surrogate",
+            "description": "UTF-8 encoded surrogate half in the local part.",
+            "input": {
+                "op": "get",
+                "email_hex": "61eda08040622e63"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-utf8-trailing",
+            "description": "Invalid UTF-8 byte after the address.",
+            "input": {
+                "op": "get",
+                "email_hex": "6140622e63ff"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-empty",
+            "description": "Empty string is invalid.",
+            "input": {
+                "op": "get",
+                "email": ""
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-whitespace-only",
+            "description": "Whitespace-only string is invalid.",
+            "input": {
+                "op": "get",
+                "email": "   "
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-tab-only",
+            "description": "Tab-only string is invalid.",
+            "input": {
+                "op": "get",
+                "email": "\t"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-leading-space",
+            "description": "Leading space fails validation: PHP validates before trimming.",
+            "input": {
+                "op": "get",
+                "email": " user@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-trailing-space",
+            "description": "Trailing space fails validation: PHP validates before trimming.",
+            "input": {
+                "op": "get",
+                "email": "user@example.com "
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-leading-tab",
+            "description": "Leading tab fails validation.",
+            "input": {
+                "op": "get",
+                "email": "\tuser@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-trailing-tab",
+            "description": "Trailing tab fails validation.",
+            "input": {
+                "op": "get",
+                "email": "user@example.com\t"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-padded-both",
+            "description": "Both leading and trailing whitespace fail validation.",
+            "input": {
+                "op": "get",
+                "email": "  Someone@Example.COM \t"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-space-in-local",
+            "description": "Unquoted space inside the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-space-in-domain",
+            "description": "Space inside the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@exa mple.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-fws-space-before-at",
+            "description": "A space before the @ sign: folding whitespace for Egulias, rejected by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a @example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/0dfe599d95562bb4e060f52407ce05b14e596609df6b67a8cea0ae71b558f5ae.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-space-after-at",
+            "description": "Space after the @ sign is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@ example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-crlf",
+            "description": "Trailing CRLF is rejected before Egulias runs.",
+            "input": {
+                "op": "get",
+                "email": "user@example.com\r\n"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-lf",
+            "description": "Trailing LF is rejected.",
+            "input": {
+                "op": "get",
+                "email": "user@example.com\n"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-cr",
+            "description": "Trailing CR is rejected.",
+            "input": {
+                "op": "get",
+                "email": "user@example.com\r"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-embedded-crlf",
+            "description": "Embedded CRLF in the local part is rejected.",
+            "input": {
+                "op": "get",
+                "email": "a\r\n@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-vt-local",
+            "description": "Vertical tab in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a\u000b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-vt-trailing",
+            "description": "Trailing vertical tab is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c\u000b"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-tab-trailing",
+            "description": "Trailing tab is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c\t"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-nul-trailing",
+            "description": "NUL byte after the address is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com\u0000"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-nul-in-local",
+            "description": "Egulias RFCValidation accepts an embedded NUL byte in the local part.",
+            "input": {
+                "op": "get",
+                "email": "a\u0000@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/4d4aa7b64d6a4404e503a4a6ee8a48df1d1eaf5277740d9b4feb082d9e0f831e.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-soh-local",
+            "description": "ASCII control character SOH in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a\u0001@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-del-domain",
+            "description": "DEL (0x7f) in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-del-trailing",
+            "description": "DEL (0x7f) after the address is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-missing-at",
+            "description": "Plain string without @ is invalid.",
+            "input": {
+                "op": "get",
+                "email": "plainaddress"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-missing-domain",
+            "description": "Missing domain after @ is invalid.",
+            "input": {
+                "op": "get",
+                "email": "user@"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-missing-local",
+            "description": "Missing local part before @ is invalid.",
+            "input": {
+                "op": "get",
+                "email": "@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-only-at",
+            "description": "A lone @ is invalid.",
+            "input": {
+                "op": "get",
+                "email": "@"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-only-dot",
+            "description": "A lone dot is invalid.",
+            "input": {
+                "op": "get",
+                "email": "."
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-two-dots",
+            "description": "Two dots are invalid.",
+            "input": {
+                "op": "get",
+                "email": ".."
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-at-dot",
+            "description": "At sign followed by a dot is invalid.",
+            "input": {
+                "op": "get",
+                "email": "@."
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-double-at",
+            "description": "Unquoted duplicate @ is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-triple-at",
+            "description": "Three unquoted @ signs are invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b@c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-local-ends-with-at",
+            "description": "Local part ending with @ and empty domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-email-in-email",
+            "description": "Two full addresses are invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c@d.e"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-leading-dot-local",
+            "description": "Local part starting with a dot is invalid.",
+            "input": {
+                "op": "get",
+                "email": ".a@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-trailing-dot-local",
+            "description": "Local part ending with a dot is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a.@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-consecutive-dots-local",
+            "description": "Consecutive dots in the unquoted local part are invalid.",
+            "input": {
+                "op": "get",
+                "email": "a..b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-consecutive-dots-domain",
+            "description": "Consecutive dots in the domain are invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example..com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-trailing-dot-domain",
+            "description": "Trailing dot in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com."
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-leading-dot-domain",
+            "description": "Leading dot in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@.example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-only-dots-domain",
+            "description": "Domain made of dots only is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@.."
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-trailing-two-dots-domain",
+            "description": "Two trailing dots in the domain are invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com.."
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-dot-then-label",
+            "description": "Dot followed by a label right after @ is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@.b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-double-dots-inside-domain",
+            "description": "Double dot in the middle of the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b..c..d"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-leading-and-trailing-dot",
+            "description": "Dots on both ends are invalid.",
+            "input": {
+                "op": "get",
+                "email": ".@.a"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-display-name",
+            "description": "Display name with angle brackets is invalid.",
+            "input": {
+                "op": "get",
+                "email": "Jane Van Placeholder <jane@example.com>"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-angle-wrapped",
+            "description": "Angle brackets around the address are invalid.",
+            "input": {
+                "op": "get",
+                "email": "<jane@example.com>"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-angle-after",
+            "description": "A trailing angle bracket is invalid.",
+            "input": {
+                "op": "get",
+                "email": "jane@example.com>"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-angle-before",
+            "description": "A leading angle bracket is invalid.",
+            "input": {
+                "op": "get",
+                "email": "<jane@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-bracket-local",
+            "description": "Square bracket in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a[b]@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-after-domain",
+            "description": "Egulias accepts an address literal appended to a domain name.",
+            "input": {
+                "op": "get",
+                "email": "a@b[c]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/1b9e328dc80f1b94e760f7461f0ce6143d89fe87236fc3184c666d026db189ab.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-comma-local",
+            "description": "Comma in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a,b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-semicolon-local",
+            "description": "Semicolon in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a;b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-colon-local",
+            "description": "Colon in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a:b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-angle-local",
+            "description": "Angle bracket in the local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a<>@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-backslash-local",
+            "description": "Backslash in the unquoted local part is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a\\b@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-backslash-domain",
+            "description": "Backslash in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b\\c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-semicolon-domain",
+            "description": "Semicolon in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c;d"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-colon-domain",
+            "description": "Colon (port) in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c:8080"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-colon-domain-bare",
+            "description": "Bare colon after the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c:"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-comma-domain",
+            "description": "Comma in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c,d"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-slash-domain",
+            "description": "Slash in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b/c.d"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-question-domain",
+            "description": "Question mark in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c?"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-hash-domain",
+            "description": "Hash in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c#"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-bang-domain",
+            "description": "Exclamation mark in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c!"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-asterisk-domain",
+            "description": "Asterisk in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c*"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-quote-domain",
+            "description": "Single quote in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c'"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-backtick-domain",
+            "description": "Backtick in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c`"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-caret-domain",
+            "description": "Caret in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c^"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-pipe-domain",
+            "description": "Pipe in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c|"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-tilde-domain",
+            "description": "Tilde in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c~"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-brace-domain",
+            "description": "Opening brace in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c{"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-brace-close-domain",
+            "description": "Closing brace in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c}"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-paren-domain",
+            "description": "Parenthesis in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c("
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-paren-close-domain",
+            "description": "Closing parenthesis in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c)"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-bracket-open-domain",
+            "description": "Opening bracket in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c["
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-bracket-close-domain",
+            "description": "Closing bracket in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c]"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-plus-domain",
+            "description": "Plus in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c+d"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-underscore-domain",
+            "description": "Underscore in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b_c.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-underscore-domain-only",
+            "description": "Underscore-only domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b_c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-underscore-tld",
+            "description": "Underscore in the TLD is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example_c.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-leading-hyphen-domain",
+            "description": "Domain label starting with a hyphen is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@-example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-trailing-hyphen-domain",
+            "description": "Domain label ending with a hyphen is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@example-.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-hyphen-only-label",
+            "description": "Hyphen-only domain label is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@-"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-underscore-only-label",
+            "description": "Underscore-only domain label is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@_"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-valid-double-hyphen-label",
+            "description": "Label with a double hyphen in the middle is accepted.",
+            "input": {
+                "op": "get",
+                "email": "a@b--c.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/30af4d69b425ded153d726d41529f8f916eff02b616f1dd7abcbf8f044ca5eeb.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-percent-domain",
+            "description": "Percent sign in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@%b.c"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-percent-encoding-domain",
+            "description": "Percent-encoded dot in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b%2Ec"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-equals-domain",
+            "description": "Equals sign in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c=e"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-ampersand-domain",
+            "description": "Ampersand in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c&e"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-dollar-domain",
+            "description": "Dollar in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c$"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-ipv4",
+            "description": "Egulias RFCValidation accepts an IPv4 domain literal.",
+            "input": {
+                "op": "get",
+                "email": "postmaster@[127.0.0.1]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/369bac9efd6997d5c7c52f2ed33e50d1f1819a965f37e0b71b820fce0228d9cd.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-ipv6",
+            "description": "Egulias RFCValidation accepts an IPv6 domain literal.",
+            "input": {
+                "op": "get",
+                "email": "postmaster@[IPv6:::1]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/a9edcd40790b351562f861995bcf585ff4bb52b14cec7342870ec2ee1d97cc44.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-ipv6-full",
+            "description": "Full IPv6 domain literal is accepted.",
+            "input": {
+                "op": "get",
+                "email": "a@[IPv6:2001:db8::1]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/5c3ced04aa6a7df26cfac7c8dfe0b13592d859165e8581b7d5b8938ca06a17cd.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-ipv6-uppercase",
+            "description": "Uppercase IPv6 address in a domain literal is accepted.",
+            "input": {
+                "op": "get",
+                "email": "a@[IPv6:2001:DB8::1]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/5c3ced04aa6a7df26cfac7c8dfe0b13592d859165e8581b7d5b8938ca06a17cd.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-lowercase-tag",
+            "description": "Lowercase ipv6 tag in a domain literal is accepted.",
+            "input": {
+                "op": "get",
+                "email": "a@[ipv6:::1]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/7c2024aa6abde9ee7b00235a46ef754eef54b68668b8fd1727e4f136b564524f.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-bad-ipv6",
+            "description": "Egulias does not validate the IPv6 address itself.",
+            "input": {
+                "op": "get",
+                "email": "a@[IPv6:zzzz::1]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/cb417b9497c2cd5616d629c9f41674464e3b4422998e48de8999762e1a45015e.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-five-octets",
+            "description": "Egulias does not validate IPv4 octets.",
+            "input": {
+                "op": "get",
+                "email": "a@[1.2.3.4.5]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/d657d029eba57e967a2cad1760ad950ad966738bb3ba632f3d68978c46973a26.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-domain-literal-octet-256",
+            "description": "Egulias accepts an out-of-range octet in a domain literal.",
+            "input": {
+                "op": "get",
+                "email": "a@[256.1.1.1]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ba09ccbc0401dece3fa74aa33cbded525755b4d5d1f28b0c7bf500c6ac855f5a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-rfc-comment-local",
+            "description": "Egulias RFCValidation accepts RFC comments in the local part.",
+            "input": {
+                "op": "get",
+                "email": "user(comment)@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/310dfec95f4ba59dd0c87e739373d57531bbdcb50a02b2868a3a08f10d9fa834.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-rfc-comment-leading",
+            "description": "Leading comment before the local part is accepted.",
+            "input": {
+                "op": "get",
+                "email": "(comment)user@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/4c9e6e62e1722549632424cbce17183afc17dc0a1291fa462c34ffbf3fe5cfc0.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-rfc-comment-after-dot",
+            "description": "Comment after a dot in the local part is accepted.",
+            "input": {
+                "op": "get",
+                "email": "a.(b)@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/b46912479ef4cafe3e1c67ba4568149c09d6b46fc2de1fa88d7b0e50032efef1.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-rfc-comment-in-domain",
+            "description": "Comment inside the domain is accepted.",
+            "input": {
+                "op": "get",
+                "email": "a@(comment)b.c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/188cbe188d0dfbaabc80aafef14e0ce4384dba5d3d45bec10c629a46fd5a384f.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-rfc-comment-around-at",
+            "description": "Comment before the @ sign is accepted.",
+            "input": {
+                "op": "get",
+                "email": "a(comment)@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/71f8e1bd906eb6fbe5fc04cd0355283adc024ee7a91d2c9517b381975c4a569f.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-rfc-comment-trailing-domain",
+            "description": "Trailing comment in the domain is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c(comment)"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-rfc-comment-empty-trailing",
+            "description": "Empty trailing comment is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@b.c()"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-valid-ipv4-lookup-domain",
+            "description": "Plain dotted-quad as domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@127.0.0.1"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/351111bed07d617eee338ced5308249c13ee94dc87789af6b09a6e02a3d1fc51.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-ipv4-domain",
+            "description": "Dotted-quad domain.",
+            "input": {
+                "op": "get",
+                "email": "a@1.2.3.4"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/6ce0863f71ed3062073577fc39d034fc65d73b731b6c326c8457b37539a671e8.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-numeric-local-ipv4-domain",
+            "description": "Numeric local part with dotted-quad domain.",
+            "input": {
+                "op": "get",
+                "email": "123@1.2.3.4"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/abc9dd0264871b7c730ac164ae21b49d7ac494cb095bf42e8b983602726f8f66.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-ipv4-zeros",
+            "description": "All-zero dotted-quad domain is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@0.0.0.0"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/afc6bbc66469776ddd68c0298ba93cc9a471d4ce399036e826d1dc7ef5067233.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-ipv4-octet-256",
+            "description": "Egulias does not validate IPv4 octets in a dotted-quad domain.",
+            "input": {
+                "op": "get",
+                "email": "a@0.0.0.256"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/b4c44ea9e69d6513a682e038287284e9d599a5e4f316af780f9bb3058a7a0284.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-ipv4-large-octets",
+            "description": "Large octets in a dotted-quad domain.",
+            "input": {
+                "op": "get",
+                "email": "a@999.999.999.999"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/6be6caceba0282bbb6fa8f02073076cc2b237a0656650958bd4dc0aa15e0d1c1.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-ipv4-three-octets",
+            "description": "Three numeric labels are a valid domain.",
+            "input": {
+                "op": "get",
+                "email": "a@1.2.3"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/38c0f660241fedda13f096605aa16007a09e13c2cf6377df287f6872169610b4.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-local-63-bytes",
+            "description": "63-byte ASCII local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/ccd25a5791f6ea5f2aad083ed5dca2897d1df297fdcf887aba3bc02af3735789.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-local-64-bytes",
+            "description": "64-byte ASCII local part is valid.",
+            "input": {
+                "op": "get",
+                "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/1890af05e1deabfd682cced25099f9f3e0808eb4830178429df560d5fcb3d098.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-local-65-bytes",
+            "description": "Egulias accepts a 65-byte local part; the 64-byte limit is only a warning for it.",
+            "input": {
+                "op": "get",
+                "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/e8b343ebf489a4971c3909c259c6bdbe1243e3e2951f63c6442e739df4a4d32f.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-local-100-bytes",
+            "description": "Egulias accepts a 100-byte local part.",
+            "input": {
+                "op": "get",
+                "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/0d893c3a3371c3bf44e0215187d296dba2a0cdba323e068ccd08cc2b4a29422a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-local-32-two-byte-chars",
+            "description": "32 two-byte characters = 64 bytes local part.",
+            "input": {
+                "op": "get",
+                "email": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/24cae07f3425badb6c3c65a6df0e4cdaa4033118c7bcd73db6b863fe1844bd93.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-local-33-two-byte-chars",
+            "description": "33 two-byte characters = 66 bytes: Egulias counts characters.",
+            "input": {
+                "op": "get",
+                "email": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/3ddd25c28aa826d3c5854090ead7ddb6cba335759b1c440ac4a967d8f7a99eee.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-local-100-two-byte-chars",
+            "description": "100 two-byte characters = 200 bytes: Egulias counts characters.",
+            "input": {
+                "op": "get",
+                "email": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/831f9b35e114478ebd87a0e46793d99ea93018f176feda64cba893037aa20614.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-domain-label-63-bytes",
+            "description": "63-byte domain label is valid.",
+            "input": {
+                "op": "get",
+                "email": "a@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/d10caa52607542a9ed27901c3017c3e72d72a2eed03936a9ec35aa5834a5b415.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-invalid-domain-label-64-bytes",
+            "description": "64-byte domain label is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-valid-domain-label-63-numeric",
+            "description": "63-character numeric domain label.",
+            "input": {
+                "op": "get",
+                "email": "a@123456789012345678901234567890123456789012345678901234567890123.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/77aee6fd6060a50e8b6af0c9131a9583ec8a2158761229cca82539b11993dc50.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-rejects-two-63-byte-labels",
+            "description": "254 bytes with 63-, 63- and 57-byte domain labels: the second 63-byte label is rejected by Egulias.",
+            "input": {
+                "op": "get",
+                "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-total-255-bytes",
+            "description": "255 bytes: exceeds Laravel's 254-byte cap.",
+            "input": {
+                "op": "get",
+                "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-total-300-bytes",
+            "description": "300 bytes exceeds Laravel's 254-byte cap.",
+            "input": {
+                "op": "get",
+                "email": "very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.very.long@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-domain-very-long",
+            "description": "Very long single label domain exceeds limits.",
+            "input": {
+                "op": "get",
+                "email": "a@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddcom"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-long-idna-labels-raw-under-254",
+            "description": "Four 30-character umlaut labels: 249 raw bytes, longer once converted to ASCII.",
+            "input": {
+                "op": "get",
+                "email": "a@üüüüüüüüüüüüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüüüüüüüüüüüü.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/083f4a4a2ccd5e047f642fcbacbaf4251d0564ebfa741cad9d6ad32633ba449d.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-valid-unicode-domain-bytes-under-254",
+            "description": "Unicode domain under 254 raw bytes.",
+            "input": {
+                "op": "get",
+                "email": "a@üüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüü.üüüüüüüüüüüüüüüüüüüü.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/4abee110d662b8504c2e818e06e61df1d54e4a1afdf0e0c5d972f60eed70be18.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-total-253-bytes-many-labels",
+            "description": "253 bytes over many one-character labels.",
+            "input": {
+                "op": "get",
+                "email": "a@b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/9e904cc5c40ce0e0e52d072bf2ced9aed14988758f1431cff56812deaf687af1.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-total-254-bytes-many-labels",
+            "description": "254 bytes: Laravel's cap is inclusive.",
+            "input": {
+                "op": "get",
+                "email": "aa@b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/9694bbb43b1b5eea344cafae36c05693c15e78c8c2a8b4f5b079b3e685d8f554.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-total-255-bytes-many-labels",
+            "description": "255 bytes exceeds Laravel's 254-byte cap.",
+            "input": {
+                "op": "get",
+                "email": "aaa@b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-second-label-63-bytes",
+            "description": "A 63-byte label after the first domain label: rejected by Egulias, accepted by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a@b.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-rejects-tld-63-bytes",
+            "description": "A 63-byte top-level label: rejected by Egulias, accepted by Laravel for Rust.",
+            "input": {
+                "op": "get",
+                "email": "a@b.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-tld-62-bytes",
+            "description": "A 62-byte top-level label.",
+            "input": {
+                "op": "get",
+                "email": "a@b.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/dbc10c9fd540c088b3d563c6598fcdadb6149f4259afbb3c21e1d4059016253a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-egulias-417-one-63-byte-label",
+            "description": "A single 63-byte domain label is valid (egulias/EmailValidator#417).",
+            "input": {
+                "op": "get",
+                "email": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/170b5162af847d3b94d45f7c2ae4dbe9be5cdabe918d181e1764cc0915d95a58.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-egulias-417-63-then-63",
+            "description": "A 63-byte label followed by another: rejected by egulias/EmailValidator#417, a valid DNS name.",
+            "input": {
+                "op": "get",
+                "email": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-egulias-417-63-then-62",
+            "description": "A 63-byte label followed by a 62-byte label is valid.",
+            "input": {
+                "op": "get",
+                "email": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/97bcb3a2d800d87c46b6c46b7ca07852e221d4b36143283d59bb3eead37c69b8.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-egulias-417-62-then-63",
+            "description": "A 62-byte label followed by a 63-byte label: rejected by egulias/EmailValidator#417, a valid DNS name.",
+            "input": {
+                "op": "get",
+                "email": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-egulias-417-three-labels",
+            "description": "Three labels, two of them 63 bytes: rejected by egulias/EmailValidator#417.",
+            "input": {
+                "op": "get",
+                "email": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-backslash-escaped-at",
+            "description": "A backslash before the @ sign is an escape for Egulias.",
+            "input": {
+                "op": "get",
+                "email": "a\\@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/f509b2851aeb0f64ae32d462f288c1e7a3437349e3253b3b19c03722fa6a1fd9.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-empty-domain-literal",
+            "description": "Egulias accepts an empty domain literal.",
+            "input": {
+                "op": "get",
+                "email": "a@[]"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/aa10ff61aea3493baa13ea65ab79cc1cbaf406f35602a4fe8c3e1a93164bc6d3.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-fullwidth-digits-local",
+            "description": "Egulias accepts fullwidth digits in the local part.",
+            "input": {
+                "op": "get",
+                "email": "１２３@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/48b798ec6806b8b025f4b6c03b9f5da592f6834984e8848e8886bb92f1609429.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-rejects-soft-hyphen-local",
+            "description": "Egulias rejects a soft hyphen (U+00AD) in the local part.",
+            "input": {
+                "op": "get",
+                "email": "a­@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-ideographic-full-stop-domain",
+            "description": "Egulias accepts the ideographic full stop as a dot in the domain.",
+            "input": {
+                "op": "get",
+                "email": "a@例え。テスト"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/f05315b39805b055ff9976db7f5cd68b9e0477e6bdc13a70e8bcacb725711660.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-halfwidth-ideographic-full-stop-domain",
+            "description": "Egulias accepts the halfwidth ideographic full stop as a dot in the domain.",
+            "input": {
+                "op": "get",
+                "email": "a@b｡c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/851e5d0a6a3658d400cb30e78aee71269027d8581d06c7120bac10fedd3f6280.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-fullwidth-full-stop-domain",
+            "description": "Egulias accepts the fullwidth full stop as a dot in the domain.",
+            "input": {
+                "op": "get",
+                "email": "a@b．c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/778dd2afd851a371fdce5f52134bd884fcf0299d4ae99706a8404df7771ed0cc.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-middle-dot-domain",
+            "description": "Egulias accepts the middle dot as a dot in the domain.",
+            "input": {
+                "op": "get",
+                "email": "a@b·c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/623379e1dc43e5ae592e5ba9c442ee5ea3b24e449f1f3d2327de357604dc55d6.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-php-accepts-dot-leader-domain",
+            "description": "Egulias accepts a dot leader as a dot in the domain.",
+            "input": {
+                "op": "get",
+                "email": "a@b․c"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/0f2f70513623504947dc5362e6a7f134ba08b53c8e73d6a42229e2adbee8faef.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-punycode-label-57-cjk",
+            "description": "A 57-character CJK label fits in 63 bytes as punycode.",
+            "input": {
+                "op": "get",
+                "email": "a@日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日.jp"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/c9c36520ceaebe34e78e4c474937264a63bf736bf55b8163b7985b000d3666eb.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-punycode-label-58-cjk",
+            "description": "A 58-character CJK label is 64 bytes as punycode.",
+            "input": {
+                "op": "get",
+                "email": "a@日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日.jp"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        }
+    ]
+}

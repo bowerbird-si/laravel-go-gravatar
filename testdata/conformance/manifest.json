@@ -1,0 +1,37 @@
+{
+    "format_version": 1,
+    "generator": "conformance/php/generate.php",
+    "php": "8.5.12",
+    "arg_separator": "&",
+    "packages": {
+        "creativeorange/gravatar": "v1.0.26",
+        "egulias/email-validator": "4.0.5",
+        "laravel/framework": "v13.45.0"
+    },
+    "extensions": {
+        "filter": "8.5.12",
+        "hash": "8.5.12",
+        "mbstring": "8.5.12",
+        "pcre": "8.5.12"
+    },
+    "shipped_config": {
+        "default": {
+            "size": 80,
+            "fallback": "mp",
+            "secure": false,
+            "maximumRating": "g",
+            "forceDefault": false,
+            "forceExtension": "jpg"
+        }
+    },
+    "case_count": 396,
+    "files": {
+        "differences.json": "Hand-maintained: deliberate divergences agreed across Rust and Go ports.",
+        "emails.json": "Email validation corpus tested against Laravel 13 required|email (254-byte cap, CR/LF check, egulias RFCValidation).",
+        "exists.json": "Real Gravatar::exists() calls via namespace-intercepted get_headers() capturing probe URL and exact PHP return value.",
+        "fallbacks.json": "Distinct fluent fallback() vs config fallback validation, mm->mp normalization, keywords, and URL schemes.",
+        "manifest.json": "Provenance and file index for the generated PHP fixtures.",
+        "sequences.json": "Multi-call sequences on a single Gravatar instance documenting PHP's sticky fallback singleton bug and exists() + forceDefault bug.",
+        "urls.json": "URL generation, hashing, config defaults, groups, inline overrides, and RFC 1738 query encoding."
+    }
+}

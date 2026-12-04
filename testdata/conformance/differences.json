@@ -1,0 +1,1137 @@
+{
+  "format_version": 1,
+  "note": "Hand-maintained. One entry per case where a port deliberately differs from PHP's recorded result. `php` summarises what PHP does. `port` is what both ports give instead; `rust` or `go` is what one port gives when they differ from each other, and an entry with only `rust` or only `go` means the other port matches PHP. Values use the fixture vocabulary: {\"url\": ...}, {\"error\": \"invalid-email\" | \"unknown-group\" | \"invalid-fallback\" | \"invalid-rating\" | \"invalid-size\" | \"invalid-extension\"}, {\"exists\": {\"url\": ..., \"result\": \"true\" | \"false\" | \"error\"}}, or {\"steps\": [...]} for a sequence.",
+  "differences": [
+    {
+      "case": "urls.json#url-size-over-max",
+      "ability": "gravatar.config.size.range",
+      "reason": "PHP sends any integer as the size. Gravatar serves 1 to 2048 pixels, so a larger size is rejected here.",
+      "php": "builds <hash>.jpg?s=2049&d=mp&r=g",
+      "port": {
+        "error": "invalid-size"
+      }
+    },
+    {
+      "case": "urls.json#url-size-negative",
+      "ability": "gravatar.config.size.range",
+      "reason": "PHP sends any integer as the size. Gravatar serves 1 to 2048 pixels, so a negative size is rejected here.",
+      "php": "builds <hash>.jpg?s=-5&d=mp&r=g",
+      "port": {
+        "error": "invalid-size"
+      }
+    },
+    {
+      "case": "urls.json#url-rating-uppercase-rejected",
+      "ability": "gravatar.config.max-rating.lenient",
+      "reason": "PHP silently leaves an unknown rating such as `PG` out of the URL, so the configuration default of `g` applies without a word. An invalid rating is rejected here.",
+      "php": "builds <hash>.jpg?s=80&d=mp",
+      "port": {
+        "error": "invalid-rating"
+      }
+    },
+    {
+      "case": "urls.json#url-rating-invalid-omitted",
+      "ability": "gravatar.config.max-rating.lenient",
+      "reason": "PHP silently leaves an unknown rating out of the URL. An invalid rating is rejected here.",
+      "php": "builds <hash>.jpg?s=80&d=mp",
+      "port": {
+        "error": "invalid-rating"
+      }
+    },
+    {
+      "case": "urls.json#url-rating-bool-true-quirk",
+      "ability": "gravatar.config.max-rating.lenient",
+      "reason": "PHP's loose `in_array()` turns `true` into `r=1`. A rating is one of the four keywords here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=1",
+      "port": {
+        "error": "invalid-rating"
+      }
+    },
+    {
+      "case": "urls.json#url-extension-zero-string",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP treats the string `\"0\"` as falsy and leaves the extension out. An extension is one of five image formats here, so `\"0\"` is rejected.",
+      "php": "builds <hash>?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-extension"
+      }
+    },
+    {
+      "case": "urls.json#url-extension-leading-dot-quirk",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP prepends a dot to whatever it is given, so `.png` became `..png`. The extension is written without the dot here, and a leading dot is rejected.",
+      "php": "builds <hash>..png?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-extension"
+      }
+    },
+    {
+      "case": "urls.json#url-extension-unsafe-chars-quirk",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP adds any string to the URL path as it is given. An extension is one of five image formats here: jpg, jpeg, png, gif or webp.",
+      "php": "builds <hash>.<x>?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-extension"
+      }
+    },
+    {
+      "case": "urls.json#url-query-empty-trailing-qmark",
+      "ability": "gravatar.url.query.empty",
+      "reason": "PHP always writes `?`, even when no parameter follows. The query string is left out here.",
+      "php": "builds <hash>?",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a"
+      }
+    },
+    {
+      "case": "urls.json#url-query-rfc1738-literal-space-via-config",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP passes a fallback URL with a raw space to `d` (encoded as `+`). A fallback URL can't contain whitespace here; percent-encode it as `%20`.",
+      "php": "builds <hash>.jpg?s=80&d=https%3A%2F%2Fexample.com%2Fmy+avatar.jpg&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-zero-string",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP treats the string `\"0\"` as falsy and leaves the fallback out. It is neither a keyword nor a URL, so it is rejected here.",
+      "php": "builds <hash>.jpg?s=80&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-url-no-path-php-accepts",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP passes a configured fallback URL without a path to Gravatar. The path Gravatar's own documentation requires is checked here.",
+      "php": "builds <hash>.jpg?s=80&d=https%3A%2F%2Fexample.com&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-uppercase-MP",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP passes `MP` to Gravatar as `d=MP`. Keywords are case-sensitive and unknown ones are rejected here.",
+      "php": "builds <hash>.jpg?s=80&d=MP&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-angle-brackets",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP passes any configured string to Gravatar, markup included. A fallback is a keyword or an http(s) URL here.",
+      "php": "builds <hash>.jpg?s=80&d=%3Cscript%3E&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-javascript-scheme",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP passes any configured string to Gravatar, a `javascript:` URL included. A fallback URL is http or https here.",
+      "php": "builds <hash>.jpg?s=80&d=javascript%3A%2F%2Fa%2Fb&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-ftp-scheme",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP passes any configured string to Gravatar. Gravatar fetches default images over http or https only, so that is what a fallback URL is here.",
+      "php": "builds <hash>.jpg?s=80&d=ftp%3A%2F%2Fexample.com%2Fa.jpg&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-unicode-url",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP passes a URL with non-ASCII characters. A fallback URL is ASCII here; write the domain in punycode and percent-encode the path.",
+      "php": "builds <hash>.jpg?s=80&d=https%3A%2F%2Fexample.com%2F%C3%BCn%C3%AFc%C3%B6d%C3%A9.jpg&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-bool-true-quirk",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP turns a configured `true` into `d=1`. A fallback is a keyword or an http(s) URL here.",
+      "php": "builds <hash>.jpg?s=80&d=1&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-extension-uppercase",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP keeps the case of the extension, so `JPG` stayed `JPG`. It is written in lower case here.",
+      "php": "builds <hash>.JPG?s=80&d=mp&r=g",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "urls.json#url-extension-double-zero-quirk",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP adds any truthy string as it is given, so `00` became `.00`. An extension is one of five image formats here.",
+      "php": "builds <hash>.00?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-extension"
+      }
+    },
+    {
+      "case": "urls.json#url-extension-int-quirk",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP adds the number 10 to the path as `.10`. An extension is one of five image formats here.",
+      "php": "builds <hash>.10?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-extension"
+      }
+    },
+    {
+      "case": "urls.json#url-extension-with-space-quirk",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP adds a string with a space to the URL path as it is given. An extension is one of five image formats here.",
+      "php": "builds <hash>.a b?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-extension"
+      }
+    },
+    {
+      "case": "urls.json#url-size-true-overall-falsy",
+      "ability": "gravatar.config.force-extension.strict",
+      "reason": "PHP leaves every falsy parameter out and ends the URL with a bare `?`; the string `\"0\"` is falsy to PHP. Here `\"0\"` isn't an image extension, and the query string is left out when it is empty.",
+      "php": "builds <hash>?",
+      "port": {
+        "error": "invalid-extension"
+      }
+    },
+    {
+      "case": "urls.json#url-readme-config-small-secure",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "The README's example configures the fallback `mm`, which PHP sends unchanged. Gravatar renamed the keyword to `mp`, so `mm` is normalised to `mp` here as PHP's `fallback()` already does.",
+      "php": "builds <hash>.jpg?s=30&d=mm&r=g",
+      "port": {
+        "url": "https://secure.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=30&d=mp&r=g"
+      }
+    },
+    {
+      "case": "urls.json#url-readme-config-medium",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "The README's example configures the fallback `mm`, which PHP sends unchanged. It is normalised to `mp` here.",
+      "php": "builds <hash>.jpg?s=150&d=mm&r=g",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=150&d=mp&r=g"
+      }
+    },
+    {
+      "case": "urls.json#url-readme-config-default-mm",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "The README's example configures the fallback `mm`, which PHP sends unchanged. It is normalised to `mp` here.",
+      "php": "builds <hash>.jpg?s=80&d=mm&r=g",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-config-mm-unchanged",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "PHP normalises `mm` to `mp` in `fallback()` but sends a configured `mm` unchanged. It is normalised in both places here.",
+      "php": "builds <hash>.jpg?s=80&d=mm&r=g",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-404-rejected",
+      "ability": "gravatar.fallback.404",
+      "reason": "PHP's `fallback()` accepts seven keywords and ignores `404`, although the configuration may set `d=404`. `404` is accepted in both places here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=404&r=g"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-uppercase-invalid",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a fallback it doesn't recognise and serves the configured image instead. An unknown fallback is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-invalid-word",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a fallback it doesn't recognise and serves the configured image instead. An unknown fallback is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-unicode-url-rejected",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP's URL check is ASCII-only and silently ignores a URL with non-ASCII characters. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-missing-path",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a fallback URL without a path. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-slash-only-in-query",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores this URL because its slash is in the query string. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-slash-only-in-fragment",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores this URL because its slash is in the fragment. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-userinfo-php-accepts",
+      "ability": "gravatar.fallback.url.scheme",
+      "reason": "PHP accepts a fallback URL with user information in it. Gravatar would fetch it and the credentials would end up in URLs and logs, so a fallback URL has no user information here.",
+      "php": "builds <hash>.jpg?s=80&d=https%3A%2F%2Fuser%3Apass%40example.com%2Favatar.png&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-malformed-percent-php-accepts",
+      "ability": "gravatar.fallback.url.scheme",
+      "reason": "PHP accepts a URL with a malformed `%zz` escape. A fallback URL must be well-formed here.",
+      "php": "builds <hash>.jpg?s=80&d=https%3A%2F%2Fexample.com%2F%25zz.png&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-javascript-scheme-php-accepts",
+      "ability": "gravatar.fallback.url.scheme",
+      "reason": "PHP's URL filter accepts any scheme, `javascript:` included. A fallback URL is http or https here.",
+      "php": "builds <hash>.jpg?s=80&d=javascript%3A%2F%2Fa%2Fb&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-file-scheme-php-accepts",
+      "ability": "gravatar.fallback.url.scheme",
+      "reason": "PHP's URL filter accepts any scheme, `file:` included. A fallback URL is http or https here.",
+      "php": "builds <hash>.jpg?s=80&d=file%3A%2F%2F%2Fetc%2Fpasswd&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-ftp-scheme-php-accepts",
+      "ability": "gravatar.fallback.url.scheme",
+      "reason": "PHP's URL filter accepts any scheme. Gravatar fetches default images over http or https only.",
+      "php": "builds <hash>.jpg?s=80&d=ftp%3A%2F%2Fexample.com%2Fa.jpg&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-mailto-scheme-php-accepts",
+      "ability": "gravatar.fallback.url.scheme",
+      "reason": "PHP's URL filter accepts any scheme, `mailto:` included. A fallback URL is http or https here.",
+      "php": "builds <hash>.jpg?s=80&d=mailto%3Aa%40b.c%2Fd&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-relative-scheme-rejected",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a protocol-relative URL. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-large-octets-php-accepts",
+      "ability": "gravatar.fallback.url.scheme",
+      "reason": "PHP accepts a host with octets above 255. A fallback URL must be well-formed here.",
+      "php": "builds <hash>.jpg?s=80&d=https%3A%2F%2F999.999.999.999%2Fa.jpg&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-port-out-of-range-rejected",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a URL whose port is above 65535. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-leading-dot-host-rejected",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a URL whose host starts with a dot. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-url-underscore-host-rejected",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a URL whose host contains an underscore. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-empty-string",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores an empty fallback. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-leading-space",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a URL with a leading space. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-trailing-newline",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a URL with a trailing newline. A fallback that isn't valid is an error here.",
+      "php": "builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "sequences.json#seq-fallback-leaks-to-next-get",
+      "ability": "gravatar.fallback.sticky-state",
+      "reason": "PHP stores the fallback on its singleton, so `fallback()` leaks into later `get()` calls. Nothing is stored between calls here.",
+      "php": "step 1 builds <hash>.jpg?s=80&d=retro&r=g; step 2 builds <hash>.jpg?s=80&d=retro&r=g",
+      "port": {
+        "steps": [
+          {
+            "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=retro&r=g"
+          },
+          {
+            "url": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=mp&r=g"
+          }
+        ]
+      }
+    },
+    {
+      "case": "sequences.json#seq-invalid-fallback-resets-sticky",
+      "ability": "gravatar.fallback.sticky-state",
+      "reason": "PHP stores the fallback on its singleton and resets it when `fallback()` gets an unknown value. Nothing is stored between calls here, and an unknown fallback is an error.",
+      "php": "step 1 builds <hash>.jpg?s=80&d=retro&r=g; step 2 builds <hash>.jpg?s=80&d=mp&r=g; step 3 builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "steps": [
+          {
+            "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=retro&r=g"
+          },
+          {
+            "error": "invalid-fallback"
+          },
+          {
+            "url": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=mp&r=g"
+          }
+        ]
+      }
+    },
+    {
+      "case": "sequences.json#seq-get-then-exists-breaks-404",
+      "ability": "gravatar.fallback.sticky-state",
+      "reason": "After a `get()`, PHP's singleton keeps the configured fallback and `exists()` sends `d=mp` instead of `d=404`, so Gravatar answers 200 for every address. Each call builds its URL from the configuration here.",
+      "php": "step 1 builds <hash>.jpg?s=80&d=mp&r=g; step 2 answers true for [\"HTTP/1.1 200 OK\"]; step 3 builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "steps": [
+          {
+            "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+          },
+          {
+            "exists": {
+              "result": "true",
+              "url": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=404&r=g"
+            }
+          },
+          {
+            "url": "https://www.gravatar.com/avatar/50b313b4b64bd2a2ab9305ad1965147e85239555815da6857bf532010c74b0d6.jpg?s=80&d=mp&r=g"
+          }
+        ]
+      }
+    },
+    {
+      "case": "sequences.json#seq-exists-then-get-leaks-404",
+      "ability": "gravatar.fallback.sticky-state",
+      "reason": "After an `exists()`, PHP's singleton keeps `404` and later `get()` calls send `d=404`. Nothing is stored between calls here.",
+      "php": "step 1 answers false for [\"HTTP/1.1 404 Not Found\"]; step 2 builds <hash>.jpg?s=80&d=404&r=g",
+      "port": {
+        "steps": [
+          {
+            "exists": {
+              "result": "false",
+              "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=404&r=g"
+            }
+          },
+          {
+            "url": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=mp&r=g"
+          }
+        ]
+      }
+    },
+    {
+      "case": "sequences.json#seq-null-fallback-cached-suppresses-exists-404",
+      "ability": "gravatar.fallback.sticky-state",
+      "reason": "PHP caches a null fallback on its singleton, and a later `exists()` sends no `d` at all. Each call builds its URL from the configuration here.",
+      "php": "step 1 builds <hash>.jpg?s=80&r=g; step 2 answers true for [\"HTTP/1.1 200 OK\"]",
+      "port": {
+        "steps": [
+          {
+            "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&r=g"
+          },
+          {
+            "exists": {
+              "result": "true",
+              "url": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=404&r=g"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "sequences.json#seq-get-then-inline-fallback-ignored",
+      "ability": "gravatar.fallback.sticky-state",
+      "reason": "PHP's cached fallback makes it ignore a fallback passed to a later `get()`. Each call applies its own options here.",
+      "php": "step 1 builds <hash>.jpg?s=80&d=mp&r=g; step 2 builds <hash>.jpg?s=80&d=mp&r=g",
+      "port": {
+        "steps": [
+          {
+            "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+          },
+          {
+            "url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=identicon&r=g"
+          }
+        ]
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-empty-quoted-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an empty quoted local part (`\"\"`); the framework's rule requires a non-empty one.",
+      "php": "accepts the address",
+      "rust": {
+        "error": "invalid-email"
+      },
+      "go": {
+        "url": "https://www.gravatar.com/avatar/aa988fb8294b9805bcb77cd10a270e367f155346c4ecec4471dee715d88aa3b4.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-quoted-escaped-backslash",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a quoted local part that ends with an escaped backslash, which RFC 5322 allows.",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/caca75e4765cb96a0cb1189682c9b636c544a11501d6ef6405c1fadb60bf30fa.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-emoji-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects emoji; the framework's rule accepts them as international characters.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/0ebe493ee6c1219e60825b283ac5ff77640ebd0d93aa8130b4474a3697e4c2ae.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-emoji-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects an emoji domain; the framework's rule converts it with IDNA.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/d7217c33061d89274a2ccc5df01f42a4ba08e2642a6695059892d2ae85c9f6f5.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-nbsp-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a no-break space in the local part; the framework's rule rejects every Unicode whitespace.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-nbsp-trailing",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a trailing no-break space; the framework's rule rejects it as whitespace.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-ideographic-space-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an ideographic space; the framework's rule rejects it as whitespace.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-line-separator-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a line separator; the framework's rule rejects it as whitespace.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-paragraph-separator-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a paragraph separator; the framework's rule rejects it as whitespace.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-zwsp-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a zero-width space; the framework's rule checks each non-ASCII character as a plain letter.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/00b22f407e4e122cd427e97a7d4a8dea211cfdf6ce7570a85a233a032a5f43b9.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-zwnj-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a zero-width non-joiner; the framework's rule checks each non-ASCII character as a plain letter.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/685dcf8c0028ab795860977334503a7eb6508f1fe38949d365a7fb3e3e2d4a86.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-zwj-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a zero-width joiner; the framework's rule checks each non-ASCII character as a plain letter.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/9c03107fc11ee9ec3f06f42eba518e02144b8850679f533ef9c4e1206337d872.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-bom-trailing",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a byte-order mark; the framework's rule checks each non-ASCII character as a plain letter.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/2c148bfd03a9716bd34774043907027b769ae0395d68ffe380cceef40266137b.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-bom-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a byte-order mark; the framework's rule checks each non-ASCII character as a plain letter.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/f0b4354fde2e3a35b10299f93740ed9efc8ffd776b07b941654cb1cca511e8ae.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-bom-leading",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a leading byte-order mark; the framework's rule checks each non-ASCII character as a plain letter.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/3cb4e0e5538984b81a86c840eedbcb0c5e320ec9c50c54506e96c6de2a9b72f0.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-nbsp-in-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a no-break space in a domain label; the framework's rule rejects it.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-fws-space-before-at",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts folding whitespace before the @ sign; the framework's rule rejects whitespace in an unquoted local part.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-nul-in-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a NUL byte in the local part; the framework's rule rejects control characters.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-after-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an address literal after a domain name; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-ipv4",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an IPv4 domain literal; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-ipv6",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an IPv6 domain literal; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-ipv6-full",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an IPv6 domain literal; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-ipv6-uppercase",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an IPv6 domain literal with an upper-case address; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-lowercase-tag",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a lower-case `ipv6` tag in a domain literal; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-bad-ipv6",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a domain literal without checking the address; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-five-octets",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts five octets in a domain literal; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-domain-literal-octet-256",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts octet 256 in a domain literal; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-rfc-comment-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts RFC comments in the local part; the framework's rule rejects them.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-rfc-comment-leading",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a leading RFC comment; the framework's rule rejects comments.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-rfc-comment-after-dot",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an RFC comment after a dot; the framework's rule rejects comments.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-rfc-comment-in-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an RFC comment in the domain; the framework's rule rejects them.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-rfc-comment-around-at",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an RFC comment before the @ sign; the framework's rule rejects comments.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-local-65-bytes",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a local part longer than 64 bytes (with a warning); the framework's rule holds it to 64 bytes.",
+      "php": "accepts the address",
+      "rust": {
+        "error": "invalid-email"
+      },
+      "go": {
+        "url": "https://www.gravatar.com/avatar/e8b343ebf489a4971c3909c259c6bdbe1243e3e2951f63c6442e739df4a4d32f.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-local-100-bytes",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a 100-byte local part; the framework's rule holds it to 64 bytes.",
+      "php": "accepts the address",
+      "rust": {
+        "error": "invalid-email"
+      },
+      "go": {
+        "url": "https://www.gravatar.com/avatar/0d893c3a3371c3bf44e0215187d296dba2a0cdba323e068ccd08cc2b4a29422a.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-local-33-two-byte-chars",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias counts characters, so 33 two-byte characters pass its 64 limit; the framework's rule counts bytes.",
+      "php": "accepts the address",
+      "rust": {
+        "error": "invalid-email"
+      },
+      "go": {
+        "url": "https://www.gravatar.com/avatar/3ddd25c28aa826d3c5854090ead7ddb6cba335759b1c440ac4a967d8f7a99eee.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-local-100-two-byte-chars",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias counts characters, so 100 two-byte characters pass its 64 limit; the framework's rule counts bytes.",
+      "php": "accepts the address",
+      "rust": {
+        "error": "invalid-email"
+      },
+      "go": {
+        "url": "https://www.gravatar.com/avatar/831f9b35e114478ebd87a0e46793d99ea93018f176feda64cba893037aa20614.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-two-63-byte-labels",
+      "ability": "gravatar.email.validate",
+      "reason": "254 bytes with 63-, 63- and 57-byte domain labels: the second 63-byte label is rejected by Egulias (egulias/EmailValidator#417).",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/d1ef941221ae022aabfee035ea3d5e6237d52a60065c4e7594ab4bdd45a7978f.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-second-label-63-bytes",
+      "ability": "gravatar.email.validate",
+      "reason": "A 63-byte label after the first domain label: rejected by Egulias (egulias/EmailValidator#417), accepted by Laravel for Rust.",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/2af2c19c2385520ac658d500ff034c16070f00dd5964d0f1134a3a3dff17dbed.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-tld-63-bytes",
+      "ability": "gravatar.email.validate",
+      "reason": "A 63-byte top-level label: rejected by Egulias (egulias/EmailValidator#417), accepted by Laravel for Rust.",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/d8033aed0b59365f89ed53a40901e9f60c50b61e63f3ed390eb5b6a215e13295.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-egulias-417-63-then-63",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a 63-byte label that follows another label (egulias/EmailValidator#417). It is a valid DNS name, and the framework's rule accepts it.",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/8fe210d349a92baff9a5c5545b41175e22f63aa4cc068b7fe51f15dd80b15fcb.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-egulias-417-62-then-63",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a 63-byte label that follows another label (egulias/EmailValidator#417). It is a valid DNS name, and the framework's rule accepts it.",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/0cfef1c3c23cdb4269c0f836b00ceebfc0b700f3723db799ef148a8b08820220.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-egulias-417-three-labels",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a 63-byte label that follows another label (egulias/EmailValidator#417). It is a valid DNS name, and the framework's rule accepts it.",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/3a7e43fa25c11fe3db0e65f11272cacfca33e123eaeadca4713fdef56786ac9b.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-backslash-escaped-at",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias treats a backslash before the @ as an escape; the framework's rule rejects a backslash in an unquoted local part.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-empty-domain-literal",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an empty domain literal; the framework's rule rejects domain literals.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-rejects-soft-hyphen-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects a soft hyphen; the framework's rule checks each non-ASCII character as a plain letter.",
+      "php": "rejects the address",
+      "rust": {
+        "url": "https://www.gravatar.com/avatar/7da9a357237da21c9b5a24134652a019651640f73c062749df0ba883f91568a5.jpg?s=80&d=mp&r=g"
+      },
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-dot-leader-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a dot leader (U+2024) as a dot in the domain; IDNA, which the framework's rule uses, rejects it.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "exists.json#exists-302-then-200",
+      "ability": "gravatar.exists.transport",
+      "reason": "PHP follows redirects and reads only the first status line. A redirect is not an answer here: `exists()` returns an error instead of following it.",
+      "php": "answers false for [\"HTTP/1.1 302 Found\", \"HTTP/1.1 200 OK\"]",
+      "port": {
+        "exists": {
+          "result": "error",
+          "url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g"
+        }
+      }
+    },
+    {
+      "case": "exists.json#exists-500-server-error",
+      "ability": "gravatar.exists.status-match",
+      "reason": "PHP turns every status other than one containing `200` into `false`. Only 404 means no avatar here; other statuses are errors.",
+      "php": "answers false for [\"HTTP/1.1 500 Internal Server Error\"]",
+      "port": {
+        "exists": {
+          "result": "error",
+          "url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g"
+        }
+      }
+    },
+    {
+      "case": "exists.json#exists-5200-substring-quirk",
+      "ability": "gravatar.exists.status-match",
+      "reason": "PHP searches the first status line for the text `200`, so a `5200` status counts as an avatar. The status is compared exactly here.",
+      "php": "answers true for [\"HTTP/1.1 5200 Custom\"]",
+      "port": {
+        "exists": {
+          "result": "error",
+          "url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g"
+        }
+      }
+    },
+    {
+      "case": "exists.json#exists-network-failure-false",
+      "ability": "gravatar.exists.transport",
+      "reason": "PHP turns a failed request into `false`, the same answer as an address without an avatar. A failed request is an error here.",
+      "php": "answers false for false",
+      "port": {
+        "exists": {
+          "result": "error",
+          "url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g"
+        }
+      }
+    },
+    {
+      "case": "exists.json#exists-force-default-bug",
+      "ability": "gravatar.exists.force-default",
+      "reason": "PHP keeps `forcedefault=y` in the probe, so Gravatar serves the `404` default for every address and `exists()` is always `false`. The probe leaves `forcedefault` out here.",
+      "php": "answers false for [\"HTTP/1.1 404 Not Found\"]",
+      "port": {
+        "exists": {
+          "result": "false",
+          "url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g"
+        }
+      }
+    },
+    {
+      "case": "emails.json#email-valid-unicode-combining-mark",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias and Laravel for Rust's rule accept a bare combining mark in the local part; the Go port rejects it as not part of a typed address.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-valid-unicode-circled-digit",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias and Laravel for Rust's rule accept a circled digit as the local part; the Go port rejects it.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-valid-unicode-roman-numeral-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias and Laravel for Rust's rule accept a Roman numeral as a domain label; the Go port rejects it.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-fullwidth-digits-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts fullwidth digits in the local part and Laravel for Rust's rule follows IDNA's mapping; the Go port rejects them.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-ideographic-full-stop-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts the ideographic full stop as a dot in the domain and Laravel for Rust's rule maps it with IDNA; the Go port rejects it.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-halfwidth-ideographic-full-stop-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts the halfwidth ideographic full stop as a dot and Laravel for Rust's rule maps it with IDNA; the Go port rejects it.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-fullwidth-full-stop-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts the fullwidth full stop as a dot and Laravel for Rust's rule maps it with IDNA; the Go port rejects it.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-middle-dot-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts the middle dot as a dot in the domain and Laravel for Rust's rule maps it with IDNA; the Go port rejects it.",
+      "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    }
+  ]
+}

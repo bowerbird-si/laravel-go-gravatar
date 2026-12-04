@@ -4,7 +4,7 @@ schema = 1
 
 [upstream]
 package = "creativeorange/gravatar"
-version = "v1.0.26"
+version = "1.0.26"
 commit = "3789de373029c8f8b94e0f880e3dc2ac36eac918"
 license = "MIT"
 url = "https://github.com/brainpink/gravatar"
@@ -13,8 +13,8 @@ url = "https://github.com/brainpink/gravatar"
 # copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
 # There is no [environment] or [regenerate] here: the follower inherits both from the owner.
 [fixtures]
-count = 0
-source = "github.com/bowerbird-si/laravel-rust-gravatar@0000000000000000000000000000000000000000:conformance/fixtures"
+count = 396
+source = "github.com/bowerbird-si/laravel-rust-gravatar@d7da748379c53598a8cecbf18f18bc598b6a5b81:conformance/fixtures"
 path = "testdata/conformance"
 [parity]
 level = "partial"
@@ -130,5 +130,77 @@ core = true
 [[ability]]
 id = "laravel.facade"
 upstream = "Facades\\Gravatar"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.fallback.sticky-state"
+upstream = "Gravatar::fallback() and get() store the fallback on the singleton, so it leaks into later calls"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.fallback.404"
+upstream = "Gravatar::fallback() rejects '404', although the configuration may set it"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.fallback.url.scheme"
+upstream = "filter_var(FILTER_VALIDATE_URL) accepts any scheme, user information and malformed URLs"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.fallback.unvalidated"
+upstream = "A configured fallback is sent as is: 'mm' stays 'mm' and any string reaches Gravatar"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.exists.transport"
+upstream = "Gravatar::exists() uses @get_headers(): a GET with no timeout that follows redirects; a failed request is false"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.exists.force-default"
+upstream = "Gravatar::exists() keeps forceDefault, so the probe sends d=404&forcedefault=y"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.exists.status-match"
+upstream = "Gravatar::exists() searches the first status line for the text '200' and returns int|false"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.size.range"
+upstream = "PHP sends any integer as the size, negative or above 2048"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.config.max-rating.lenient"
+upstream = "PHP silently leaves an unknown rating such as 'PG' out and turns true into r=1"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.config.force-extension.strict"
+upstream = "PHP adds any string to the URL path as it is given, so '.png' became '..png'"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.url.query.empty"
+upstream = "PHP always writes '?', even when no parameter follows"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.config.bool-truthiness"
+upstream = "PHP enables secure and forceDefault only for the literal true: 1 and 'true' are ignored"
 status = "planned"
 core = false

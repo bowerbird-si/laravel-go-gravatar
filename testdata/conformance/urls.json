@@ -1,0 +1,1462 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "arg_separator": "&",
+        "packages": {
+            "creativeorange/gravatar": "v1.0.26",
+            "egulias/email-validator": "4.0.5",
+            "laravel/framework": "v13.45.0"
+        },
+        "extensions": {
+            "filter": "8.5.12",
+            "hash": "8.5.12",
+            "mbstring": "8.5.12",
+            "pcre": "8.5.12"
+        }
+    },
+    "group": "urls",
+    "cases": [
+        {
+            "id": "url-default",
+            "description": "Default config group builds https://www.gravatar.com/avatar/<sha256>.jpg?s=80&d=mp&r=g.",
+            "input": {
+                "op": "get",
+                "email": "someone@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-default-explicit-name",
+            "description": "Passing 'default' explicitly selects the default config group.",
+            "input": {
+                "op": "get",
+                "email": "someone@example.com",
+                "group": "default"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-default-null-group",
+            "description": "Passing null as the config group selects the default config group.",
+            "input": {
+                "op": "get",
+                "email": "someone@example.com",
+                "group": null
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-hash-uppercase-ascii",
+            "description": "ASCII uppercase letters are lowercased before SHA-256 hashing.",
+            "input": {
+                "op": "get",
+                "email": "Someone@Example.COM"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-hash-unicode-uppercase",
+            "description": "PHP strtolower only lowercases ASCII bytes, leaving non-ASCII uppercase characters unchanged.",
+            "input": {
+                "op": "get",
+                "email": "JÖRG@EXAMPLE.COM"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/2ae93fca3c33a9a473806b6e2d8db2ed778fd0dc4c76b2400f5ac80c28540624.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-hash-trim-whitespace",
+            "description": "Direct hash normalization trims PHP's 6-byte trim set and ASCII-lowercases.",
+            "input": {
+                "op": "hash_only",
+                "email": " \t\n\r\u0000\u000bSomeone@Example.COM \t"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab"
+            }
+        },
+        {
+            "id": "url-secure-true",
+            "description": "secure=true switches host to https://secure.gravatar.com/avatar/.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "secure": true
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://secure.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-secure-false",
+            "description": "secure=false uses https://www.gravatar.com/avatar/ (still HTTPS in v1.0.26).",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "secure": false
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-secure-non-bool-int",
+            "description": "PHP checks secure === true strictly, so integer 1 uses the public host.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "secure": 1
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-min",
+            "description": "Minimum valid Gravatar size 1 emits s=1.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 1
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=1&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-200",
+            "description": "Inline size=200 overrides default size 80.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 200
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=200&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-max",
+            "description": "Maximum valid Gravatar size 2048 emits s=2048.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 2048
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=2048&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-over-max",
+            "description": "PHP has no upper bound and emits s=2049.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 2049
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=2049&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-zero",
+            "description": "size=0 is falsy in PHP and omits s.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 0
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-negative",
+            "description": "PHP emits negative integers such as s=-5 without range checking.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": -5
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=-5&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-null",
+            "description": "size=null omits s.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": null
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-numeric-string",
+            "description": "PHP checks is_integer() strictly, so string '100' omits s.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": "100"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-float",
+            "description": "Float 100.5 is not is_integer() and omits s.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 100.5
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-rating-g",
+            "description": "maximumRating='g' emits r=g.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": "g"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-rating-pg",
+            "description": "maximumRating='pg' emits r=pg.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": "pg"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=pg"
+            }
+        },
+        {
+            "id": "url-rating-r",
+            "description": "maximumRating='r' emits r=r.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": "r"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=r"
+            }
+        },
+        {
+            "id": "url-rating-x",
+            "description": "maximumRating='x' emits r=x.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": "x"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=x"
+            }
+        },
+        {
+            "id": "url-rating-uppercase-rejected",
+            "description": "maximumRating='PG' is case-sensitive and omitted in PHP.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": "PG"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp"
+            }
+        },
+        {
+            "id": "url-rating-invalid-omitted",
+            "description": "Unknown maximumRating='zz' is silently omitted in PHP.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": "zz"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp"
+            }
+        },
+        {
+            "id": "url-rating-bool-true-quirk",
+            "description": "PHP loose in_array(true, ['g','pg','r','x']) matches and emits r=1.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": true
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=1"
+            }
+        },
+        {
+            "id": "url-rating-null",
+            "description": "maximumRating=null omits r.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": null
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp"
+            }
+        },
+        {
+            "id": "url-force-default-true",
+            "description": "forceDefault=true appends forcedefault=y at the end of the query.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceDefault": true
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g&forcedefault=y"
+            }
+        },
+        {
+            "id": "url-force-default-non-bool-int",
+            "description": "PHP checks forceDefault === true strictly, so integer 1 omits forcedefault.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceDefault": 1
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-png",
+            "description": "forceExtension='png' appends .png after the hash.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": "png"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.png?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-null",
+            "description": "forceExtension=null omits the dot and file extension.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": null
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-empty",
+            "description": "forceExtension='' omits the dot and file extension.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": ""
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-zero-string",
+            "description": "forceExtension='0' is falsy in PHP and omits the extension.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": "0"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-leading-dot-quirk",
+            "description": "PHP prepends '.' unconditionally so '.png' produces '..png'.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": ".png"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a..png?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-unsafe-chars-quirk",
+            "description": "PHP concatenates unvalidated extension strings raw into the path.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": "<x>"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.<x>?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-small-secure",
+            "description": "Named config group merges over default group settings.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "small-secure": {
+                        "size": 30,
+                        "secure": true
+                    }
+                },
+                "group": "small-secure"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://secure.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=30&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-noext",
+            "description": "Named config group can clear forceExtension while keeping other defaults.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "noext": {
+                        "forceExtension": null
+                    }
+                },
+                "group": "noext"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-empty",
+            "description": "An empty named config group inherits all defaults.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "empty": []
+                },
+                "group": "empty"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-unknown-error",
+            "description": "Missing named config group throws TypeError in PHP 8+.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "group": "missing-group"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "TypeError",
+                "error_message": "array_replace_recursive(): Argument #2 must be of type array, null given"
+            }
+        },
+        {
+            "id": "url-inline-empty",
+            "description": "Empty inline options array inherits all defaults.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": []
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-inline-full-override",
+            "description": "Inline options can override every parameter at once in order s, d, r, forcedefault.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 256,
+                    "fallback": "robohash",
+                    "secure": true,
+                    "maximumRating": "pg",
+                    "forceDefault": true,
+                    "forceExtension": "png"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://secure.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.png?s=256&d=robohash&r=pg&forcedefault=y"
+            }
+        },
+        {
+            "id": "url-query-empty-trailing-qmark",
+            "description": "When every query parameter is omitted, PHP appends a bare trailing '?'.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": null,
+                    "fallback": null,
+                    "maximumRating": null,
+                    "forceDefault": false,
+                    "forceExtension": null
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?"
+            }
+        },
+        {
+            "id": "url-query-rfc1738-tilde-star-plus-pct20",
+            "description": "PHP http_build_query uses RFC 1738 encoding: '~' -> '%7E', '*' -> '%2A', '+' -> '%2B', '%20' -> '%2520'.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com/~user/*avatar*/a+b/%20pic.jpg"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2F%7Euser%2F%2Aavatar%2A%2Fa%2Bb%2F%2520pic.jpg&r=g"
+            }
+        },
+        {
+            "id": "url-query-rfc1738-literal-space-via-config",
+            "description": "PHP http_build_query encodes literal space as '+' (via config fallback path).",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "https://example.com/my avatar.jpg"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2Fmy+avatar.jpg&r=g"
+            }
+        },
+        {
+            "id": "url-query-rfc1738-query-and-fragment",
+            "description": "Fallback URL with query string and fragment is percent-encoded cleanly.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "https://example.com/avatar.png?v=1&x=2#top"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2Favatar.png%3Fv%3D1%26x%3D2%23top&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-mp",
+            "description": "Configured fallback 'mp' emits d=mp.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "mp"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-identicon",
+            "description": "Configured fallback 'identicon' emits d=identicon.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "identicon"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=identicon&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-monsterid",
+            "description": "Configured fallback 'monsterid' emits d=monsterid.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "monsterid"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=monsterid&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-wavatar",
+            "description": "Configured fallback 'wavatar' emits d=wavatar.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "wavatar"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=wavatar&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-retro",
+            "description": "Configured fallback 'retro' emits d=retro.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "retro"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=retro&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-robohash",
+            "description": "Configured fallback 'robohash' emits d=robohash.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "robohash"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=robohash&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-blank",
+            "description": "Configured fallback 'blank' emits d=blank.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "blank"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=blank&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-null",
+            "description": "Configured fallback=null omits d.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": null
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-empty-string",
+            "description": "Configured fallback='' is falsy and omits d.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": ""
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-zero-string",
+            "description": "Configured fallback='0' is falsy and omits d.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "0"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-https-url",
+            "description": "Configured fallback URL is passed through and RFC 1738 encoded without validation.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "https://example.com/images/avatar.jpg"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2Fimages%2Favatar.jpg&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-http-url",
+            "description": "Configured http fallback URL is passed through.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "http://example.com/avatar.png"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=http%3A%2F%2Fexample.com%2Favatar.png&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-url-tilde-star",
+            "description": "Configured URL with ~ and * is RFC 1738 encoded (~ -> %7E, * -> %2A).",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "https://example.com/~u/*a*/avatar.jpg"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2F%7Eu%2F%2Aa%2A%2Favatar.jpg&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-url-no-path-php-accepts",
+            "description": "Configured URL without a path passes PHP unvalidated.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "https://example.com"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-uppercase-MP",
+            "description": "Configured fallback='MP' is passed through case-sensitively.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "MP"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=MP&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-bogus",
+            "description": "Configured fallback='bogus' is passed through unvalidated.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "bogus"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=bogus&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-angle-brackets",
+            "description": "Configured fallback with angle brackets is passed through raw and encoded.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "<script>"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=%3Cscript%3E&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-javascript-scheme",
+            "description": "Configured javascript:// URL passes PHP unvalidated.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "javascript://a/b"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=javascript%3A%2F%2Fa%2Fb&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-ftp-scheme",
+            "description": "Configured ftp:// URL passes PHP unvalidated.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "ftp://example.com/a.jpg"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=ftp%3A%2F%2Fexample.com%2Fa.jpg&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-unicode-url",
+            "description": "Configured non-ASCII URL is passed through raw and UTF-8 percent-encoded.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": "https://example.com/ünïcödé.jpg"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fexample.com%2F%C3%BCn%C3%AFc%C3%B6d%C3%A9.jpg&r=g"
+            }
+        },
+        {
+            "id": "url-fallback-config-bool-true-quirk",
+            "description": "PHP stringifies configured fallback=true to '1'.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "fallback": true
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=1&r=g"
+            }
+        },
+        {
+            "id": "url-extension-uppercase",
+            "description": "forceExtension='JPG' keeps its case.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": "JPG"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.JPG?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-double-zero-quirk",
+            "description": "forceExtension='00' is truthy and emitted as .00.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": "00"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.00?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-int-quirk",
+            "description": "forceExtension=10 is emitted as .10.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": 10
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.10?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-with-space-quirk",
+            "description": "forceExtension with a space is concatenated raw.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": "a b"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.a b?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-zero-int",
+            "description": "forceExtension=0 is falsy and omits the extension.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": 0
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-extension-false",
+            "description": "forceExtension=false is falsy and omits the extension.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceExtension": false
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-secure-string-true",
+            "description": "PHP checks secure === true strictly, so 'true' uses the public host.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "secure": "true"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-force-default-string-one",
+            "description": "PHP checks forceDefault === true strictly, so '1' omits forcedefault.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceDefault": "1"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-force-default-false",
+            "description": "forceDefault=false omits forcedefault.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "forceDefault": false
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-rating-zero",
+            "description": "maximumRating=0 is falsy and omits r.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "maximumRating": 0
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp"
+            }
+        },
+        {
+            "id": "url-size-bool-true",
+            "description": "PHP checks is_integer() strictly, so true omits s.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": true
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-size-true-overall-falsy",
+            "description": "All parameters falsy: no s, no d, no r, no extension, public host.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "size": 0,
+                    "fallback": "",
+                    "maximumRating": "",
+                    "forceDefault": 0,
+                    "forceExtension": "0",
+                    "secure": 0
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?"
+            }
+        },
+        {
+            "id": "url-inline-unknown-key-ignored",
+            "description": "Unknown inline keys are ignored.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "unknown": 1,
+                    "size": 64
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=64&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-inline-key-case-sensitive",
+            "description": "Inline keys are case-sensitive: 'Size' is ignored.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "inline": {
+                    "Size": 200
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-readme-config-small-secure",
+            "description": "README example config: 'small-secure' group over a default group whose fallback is 'mm'.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "default": {
+                        "fallback": "mm"
+                    },
+                    "small-secure": {
+                        "size": 30,
+                        "secure": true
+                    },
+                    "medium": {
+                        "size": 150
+                    }
+                },
+                "group": "small-secure"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://secure.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=30&d=mm&r=g"
+            }
+        },
+        {
+            "id": "url-readme-config-medium",
+            "description": "README example config: 'medium' group.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "default": {
+                        "fallback": "mm"
+                    },
+                    "small-secure": {
+                        "size": 30,
+                        "secure": true
+                    },
+                    "medium": {
+                        "size": 150
+                    }
+                },
+                "group": "medium"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=150&d=mm&r=g"
+            }
+        },
+        {
+            "id": "url-readme-config-default-mm",
+            "description": "README example config: default group emits d=mm.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "default": {
+                        "fallback": "mm"
+                    }
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mm&r=g"
+            }
+        },
+        {
+            "id": "url-group-case-sensitive-name",
+            "description": "Group names are case-sensitive: a group defined as DEFAULT is found by that exact name.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "DEFAULT": {
+                        "size": 7
+                    }
+                },
+                "group": "DEFAULT"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=7&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-with-dashes-and-digits",
+            "description": "Group names may contain dashes and digits.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "thumb-2x": {
+                        "size": 160
+                    }
+                },
+                "group": "thumb-2x"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=160&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-nested-key-ignored",
+            "description": "Nested arrays in a group are flattened by Arr::dot and never read.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "nested": {
+                        "size": 10,
+                        "extra": {
+                            "a": 1
+                        }
+                    }
+                },
+                "group": "nested"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=10&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-unknown-empty-string",
+            "description": "Passing '' as the group throws TypeError (config('gravatar.') is null).",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "group": ""
+            },
+            "php": {
+                "ok": false,
+                "error_class": "TypeError",
+                "error_message": "array_replace_recursive(): Argument #2 must be of type array, null given"
+            }
+        },
+        {
+            "id": "url-group-unknown-zero-string",
+            "description": "Passing '0' as the group throws TypeError.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "group": "0"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "TypeError",
+                "error_message": "array_replace_recursive(): Argument #2 must be of type array, null given"
+            }
+        },
+        {
+            "id": "url-group-partial-default",
+            "description": "A default group that sets only size leaves out d, r and the extension.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "default": {
+                        "size": 100
+                    }
+                },
+                "replace_config": true
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=100"
+            }
+        }
+    ]
+}
