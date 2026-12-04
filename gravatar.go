@@ -1,4 +1,334 @@
 package gravatar
 
-// Version is the version of this module.
-const Version = "0.1.0"
+import (
+	"context"
+	"crypto/md5" //nolint:gosec // MD5 is an opt-in legacy Gravatar hash algorithm, not a security primitive.
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Gravatar base URLs, size bounds, and defaults matching
+// creativeorange/gravatar v1.0.26.
+const (
+	// PublicBaseURL is the avatar base URL used when Secure is false (default).
+	PublicBaseURL = "https://www.gravatar.com/avatar/"
+	// SecureBaseURL is the avatar base URL used when Secure is true.
+	SecureBaseURL = "https://secure.gravatar.com/avatar/"
+
+	// MinSize is the smallest avatar size in pixels that Gravatar serves.
+	MinSize = 1
+	// MaxSize is the largest avatar size in pixels that Gravatar serves.
+	MaxSize = 2048
+
+	// DefaultSize is the default pixel dimension (PHP config/gravatar.php size).
+	DefaultSize = 80
+	// DefaultExtension is the default file extension (PHP forceExtension).
+	DefaultExtension = "jpg"
+	// DefaultTimeout bounds each Exists request unless ctx has an earlier deadline.
+	DefaultTimeout = 5 * time.Second
+)
+
+// Named fallback values for the Gravatar d query parameter.
+const (
+	FallbackMysteryPerson = "mp"
+	FallbackIdenticon     = "identicon"
+	FallbackMonsterID     = "monsterid"
+	FallbackWavatar       = "wavatar"
+	FallbackRetro         = "retro"
+	FallbackRobohash      = "robohash"
+	FallbackBlank         = "blank"
+	FallbackNotFound      = "404"
+)
+
+// Rating is the maximum content rating for an avatar (PHP maximumRating, r query parameter).
+type Rating string
+
+// Supported Gravatar ratings.
+const (
+	RatingG  Rating = "g"
+	RatingPG Rating = "pg"
+	RatingR  Rating = "r"
+	RatingX  Rating = "x"
+)
+
+// Algorithm selects how a normalized email address is hashed.
+type Algorithm uint8
+
+// Supported email hash algorithms.
+const (
+	// SHA256 is the default algorithm, matching creativeorange/gravatar v1.0.26.
+	SHA256 Algorithm = iota + 1
+	// MD5 is an opt-in legacy algorithm accepted by Gravatar.
+	MD5
+)
+
+// Sentinel errors returned by this package. Check with errors.Is.
+var (
+	// ErrInvalidEmail reports that an email address failed validation.
+	// Error messages never contain the email address.
+	ErrInvalidEmail = errors.New("gravatar: invalid email address")
+	// ErrInvalidOption reports an invalid or nil configuration option.
+	ErrInvalidOption = errors.New("gravatar: invalid option")
+	// ErrUnexpectedStatus reports that Exists received an HTTP status other than 200 or 404.
+	ErrUnexpectedStatus = errors.New("gravatar: unexpected response status")
+)
+
+const (
+	userAgent        = "laravel-go-gravatar"
+	maxHeadDrainSize = 4096
+)
+
+var defaultHTTPClient = &http.Client{
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
+
+// Doer sends one HTTP request. *http.Client satisfies it. Implementations
+// passed to [HTTPClient] must be safe for concurrent use.
+type Doer interface {
+	Do(*http.Request) (*http.Response, error)
+}
+
+// Gravatar holds immutable URL and existence-check settings. Its zero value
+// uses the upstream creativeorange/gravatar v1.0.26 defaults and is safe for
+// concurrent use. Do not compare Gravatar values with ==.
+type Gravatar struct {
+	_           [0]func()
+	initialized bool
+	cfg         config
+}
+
+type config struct {
+	size         int
+	fallback     string
+	baseURL      string
+	rating       Rating
+	forceDefault bool
+	extension    string
+	algorithm    Algorithm
+	client       Doer
+	timeout      time.Duration
+}
+
+func defaultConfig() config {
+	return config{
+		size:      DefaultSize,
+		fallback:  FallbackMysteryPerson,
+		baseURL:   PublicBaseURL,
+		rating:    RatingG,
+		extension: DefaultExtension,
+		algorithm: SHA256,
+		client:    defaultHTTPClient,
+		timeout:   DefaultTimeout,
+	}
+}
+
+func (g Gravatar) resolved() config {
+	if !g.initialized {
+		return defaultConfig()
+	}
+	return g.cfg
+}
+
+// New returns a Gravatar with opts applied in order over the default settings.
+func New(opts ...Option) (Gravatar, error) {
+	return Gravatar{}.With(opts...)
+}
+
+// With returns a copy of g with opts applied in order. It never mutates g.
+func (g Gravatar) With(opts ...Option) (Gravatar, error) {
+	cfg := g.resolved()
+	for _, opt := range opts {
+		if opt.apply == nil {
+			return Gravatar{}, fmt.Errorf("%w: zero option", ErrInvalidOption)
+		}
+		if err := opt.apply(&cfg); err != nil {
+			return Gravatar{}, err
+		}
+	}
+	return Gravatar{
+		initialized: true,
+		cfg:         cfg,
+	}, nil
+}
+
+// Hash validates email and returns the lowercase hex hash of the normalized
+// address using the configured [Algorithm] (SHA-256 by default).
+//
+// Equivalent to PHP creativeorange/gravatar's internal hashEmail().
+func (g Gravatar) Hash(email string) (string, error) {
+	if !validEmail(email) {
+		return "", ErrInvalidEmail
+	}
+	return hashNormalized(normalizeEmail(email), g.resolved().algorithm), nil
+}
+
+// URL validates email and returns its Gravatar avatar URL.
+//
+// Query parameters are emitted in PHP's order (s, d, r, forcedefault) with
+// RFC 1738 percent-encoding matching PHP http_build_query. Empty query strings
+// omit the trailing "?".
+//
+// Equivalent to PHP Gravatar::get($email).
+func (g Gravatar) URL(email string) (string, error) {
+	cfg := g.resolved()
+	if !validEmail(email) {
+		return "", ErrInvalidEmail
+	}
+	digest := hashNormalized(normalizeEmail(email), cfg.algorithm)
+	return buildURL(cfg, digest), nil
+}
+
+// Exists checks whether Gravatar has an avatar for email by sending an HTTP
+// HEAD request with d=404 and without forcedefault, while keeping the
+// configured maximum rating (r). A 200 status returns (true, nil); a 404
+// status returns (false, nil), which can also occur when an avatar exists but
+// exceeds the configured rating; any other status (including 3xx redirects
+// when using the built-in client) returns (false, ErrUnexpectedStatus).
+//
+// Equivalent to PHP Gravatar::exists($email).
+func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
+	if ctx == nil {
+		return false, fmt.Errorf("%w: nil context", ErrInvalidOption)
+	}
+	cfg := g.resolved()
+	if !validEmail(email) {
+		return false, ErrInvalidEmail
+	}
+	digest := hashNormalized(normalizeEmail(email), cfg.algorithm)
+
+	probeCfg := cfg
+	probeCfg.fallback = FallbackNotFound
+	probeCfg.forceDefault = false
+	probeURL := buildURL(probeCfg, digest)
+
+	reqCtx := ctx
+	var cancel context.CancelFunc
+	if cfg.timeout > 0 {
+		if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > cfg.timeout {
+			reqCtx, cancel = context.WithTimeout(ctx, cfg.timeout)
+			defer cancel()
+		}
+	}
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodHead, probeURL, nil)
+	if err != nil {
+		return false, fmt.Errorf("gravatar: build request: %w", sanitizeTransportError(err, reqCtx))
+	}
+	req.Header.Set("User-Agent", userAgent)
+
+	resp, err := cfg.client.Do(req)
+	if err != nil {
+		return false, fmt.Errorf("gravatar: exists request failed: %w", sanitizeTransportError(err, reqCtx))
+	}
+	if resp == nil {
+		return false, fmt.Errorf("%w: nil response", ErrUnexpectedStatus)
+	}
+	if resp.Body != nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHeadDrainSize))
+		_ = resp.Body.Close()
+	}
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return true, nil
+	case http.StatusNotFound:
+		return false, nil
+	default:
+		return false, fmt.Errorf("%w: HTTP %d", ErrUnexpectedStatus, resp.StatusCode)
+	}
+}
+
+func sanitizeTransportError(err error, ctx context.Context) error {
+	if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
+		return ctxErr
+	}
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) && urlErr.Err != nil {
+		return urlErr.Err
+	}
+	return err
+}
+
+func hashNormalized(normalized string, alg Algorithm) string {
+	switch alg {
+	case MD5:
+		sum := md5.Sum([]byte(normalized)) //nolint:gosec // Opt-in legacy Gravatar MD5 hash.
+		return hex.EncodeToString(sum[:])
+	default:
+		sum := sha256.Sum256([]byte(normalized))
+		return hex.EncodeToString(sum[:])
+	}
+}
+
+func buildURL(cfg config, digest string) string {
+	var b strings.Builder
+	b.Grow(len(cfg.baseURL) + len(digest) + len(cfg.extension) + 48)
+	b.WriteString(cfg.baseURL)
+	b.WriteString(digest)
+	if cfg.extension != "" {
+		b.WriteByte('.')
+		b.WriteString(cfg.extension)
+	}
+
+	hasParam := false
+	writeParam := func(key, val string) {
+		if !hasParam {
+			b.WriteByte('?')
+			hasParam = true
+		} else {
+			b.WriteByte('&')
+		}
+		b.WriteString(key)
+		b.WriteByte('=')
+		b.WriteString(val)
+	}
+
+	if cfg.size > 0 {
+		writeParam("s", fmt.Sprintf("%d", cfg.size))
+	}
+	if cfg.fallback != "" {
+		writeParam("d", phpURLEncode(cfg.fallback))
+	}
+	if cfg.rating != "" {
+		writeParam("r", string(cfg.rating))
+	}
+	if cfg.forceDefault {
+		writeParam("forcedefault", "y")
+	}
+
+	return b.String()
+}
+
+// phpURLEncode matches PHP urlencode / http_build_query (PHP_QUERY_RFC1738):
+// A-Z, a-z, 0-9, '-', '_', '.' remain literal, space becomes '+', and every
+// other byte (including '~' and '*') is encoded as uppercase %XX.
+func phpURLEncode(s string) string {
+	const hexDigits = "0123456789ABCDEF"
+	var b strings.Builder
+	b.Grow(len(s) + 8)
+	for i := range len(s) {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+			c == '-' || c == '_' || c == '.' {
+			b.WriteByte(c)
+			continue
+		}
+		if c == ' ' {
+			b.WriteByte('+')
+			continue
+		}
+		b.WriteByte('%')
+		b.WriteByte(hexDigits[c>>4])
+		b.WriteByte(hexDigits[c&0x0f])
+	}
+	return b.String()
+}

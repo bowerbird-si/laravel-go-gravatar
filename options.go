@@ -1,0 +1,340 @@
+package gravatar
+
+import (
+	"fmt"
+	"net"
+	"net/url"
+	"reflect"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+)
+
+const maxFallbackURLLen = 2048
+
+// Option configures a [Gravatar]. Construct options using the package's option
+// functions; a zero Option is invalid.
+type Option struct {
+	apply func(*config) error
+}
+
+// Size sets the avatar pixel dimension (PHP size, s query parameter).
+// Passing 0 omits the s parameter; otherwise px must be in [MinSize, MaxSize].
+func Size(px int) Option {
+	return Option{apply: func(cfg *config) error {
+		if px == 0 {
+			cfg.size = 0
+			return nil
+		}
+		if px < MinSize || px > MaxSize {
+			return fmt.Errorf("%w: size %d out of range [%d, %d]", ErrInvalidOption, px, MinSize, MaxSize)
+		}
+		cfg.size = px
+		return nil
+	}}
+}
+
+// Fallback sets the default image fallback (PHP fallback, d query parameter).
+//
+// It accepts:
+//   - "" to omit the d parameter,
+//   - a named Gravatar fallback ("mp", "identicon", "monsterid", "wavatar",
+//     "retro", "robohash", "blank", "404"; "mm" is normalized to "mp"),
+//   - an http or https URL with a valid host, explicit path, no userinfo,
+//     no whitespace/control characters, and length at most 2048 bytes.
+//
+// Note that Gravatar itself fetches custom fallback URLs and requires them to
+// be publicly reachable over standard ports.
+func Fallback(value string) Option {
+	return Option{apply: func(cfg *config) error {
+		normalized, err := validateFallback(value)
+		if err != nil {
+			return err
+		}
+		cfg.fallback = normalized
+		return nil
+	}}
+}
+
+// Secure selects [SecureBaseURL] when on is true and [PublicBaseURL] when
+// false (PHP secure). The last base-setting option ([Secure] or [BaseURL])
+// wins.
+func Secure(on bool) Option {
+	return Option{apply: func(cfg *config) error {
+		if on {
+			cfg.baseURL = SecureBaseURL
+		} else {
+			cfg.baseURL = PublicBaseURL
+		}
+		return nil
+	}}
+}
+
+// BaseURL sets a custom absolute http or https avatar base URL, for example a
+// mirror or local test server. A trailing "/" is added if missing. BaseURL
+// rejects userinfo, opaque forms, query strings, fragments, and invalid hosts
+// or ports. Treat BaseURL as trusted application configuration.
+func BaseURL(u string) Option {
+	return Option{apply: func(cfg *config) error {
+		normalized, err := validateBaseURL(u)
+		if err != nil {
+			return err
+		}
+		cfg.baseURL = normalized
+		return nil
+	}}
+}
+
+// MaxRating sets the maximum content rating (PHP maximumRating, r query
+// parameter). The value is lowercased and checked against g, pg, r, and x.
+// Passing "" omits the r parameter.
+func MaxRating(r Rating) Option {
+	return Option{apply: func(cfg *config) error {
+		if r == "" {
+			cfg.rating = ""
+			return nil
+		}
+		lower := Rating(asciiLower(string(r)))
+		switch lower {
+		case RatingG, RatingPG, RatingR, RatingX:
+			cfg.rating = lower
+			return nil
+		default:
+			return fmt.Errorf("%w: unsupported rating %q", ErrInvalidOption, r)
+		}
+	}}
+}
+
+// ForceDefault sets whether Gravatar always returns the default image
+// (PHP forceDefault, forcedefault=y).
+func ForceDefault(on bool) Option {
+	return Option{apply: func(cfg *config) error {
+		cfg.forceDefault = on
+		return nil
+	}}
+}
+
+// Extension sets the file extension appended after the email hash
+// (PHP forceExtension). It accepts jpg, jpeg, png, gif, or webp (case
+// insensitive, optional single leading "."). Passing "" omits the extension.
+func Extension(ext string) Option {
+	return Option{apply: func(cfg *config) error {
+		normalized, err := validateExtension(ext)
+		if err != nil {
+			return err
+		}
+		cfg.extension = normalized
+		return nil
+	}}
+}
+
+// HashAlgorithm selects the hash algorithm used for the normalized email
+// address ([SHA256] by default, or [MD5] for legacy callers).
+func HashAlgorithm(a Algorithm) Option {
+	return Option{apply: func(cfg *config) error {
+		switch a {
+		case SHA256, MD5:
+			cfg.algorithm = a
+			return nil
+		default:
+			return fmt.Errorf("%w: unsupported hash algorithm %d", ErrInvalidOption, a)
+		}
+	}}
+}
+
+// HTTPClient sets the [Doer] used by [Gravatar.Exists]. Nil or typed-nil
+// values return [ErrInvalidOption]. Supplied clients must be safe for
+// concurrent use.
+func HTTPClient(d Doer) Option {
+	return Option{apply: func(cfg *config) error {
+		if isNilDoer(d) {
+			return fmt.Errorf("%w: nil HTTP client", ErrInvalidOption)
+		}
+		cfg.client = d
+		return nil
+	}}
+}
+
+// Timeout sets the per-call timeout applied by [Gravatar.Exists] when ctx does
+// not already have an earlier deadline. Passing 0 disables the per-call
+// context timeout while keeping any underlying client or transport limits.
+// Negative durations return [ErrInvalidOption].
+func Timeout(d time.Duration) Option {
+	return Option{apply: func(cfg *config) error {
+		if d < 0 {
+			return fmt.Errorf("%w: negative timeout %s", ErrInvalidOption, d)
+		}
+		cfg.timeout = d
+		return nil
+	}}
+}
+
+func isNilDoer(d Doer) bool {
+	if d == nil {
+		return true
+	}
+	v := reflect.ValueOf(d)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	default:
+		return false
+	}
+}
+
+func validateExtension(ext string) (string, error) {
+	if ext == "" {
+		return "", nil
+	}
+	trimmed := strings.TrimPrefix(ext, ".")
+	lower := asciiLower(trimmed)
+	switch lower {
+	case "jpg", "jpeg", "png", "gif", "webp":
+		return lower, nil
+	default:
+		return "", fmt.Errorf("%w: unsupported extension %q", ErrInvalidOption, ext)
+	}
+}
+
+func validateFallback(value string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
+	if value == "mm" {
+		return FallbackMysteryPerson, nil
+	}
+	switch value {
+	case FallbackMysteryPerson, FallbackIdenticon, FallbackMonsterID,
+		FallbackWavatar, FallbackRetro, FallbackRobohash, FallbackBlank, FallbackNotFound:
+		return value, nil
+	}
+	if err := validateFallbackURL(value); err != nil {
+		return "", err
+	}
+	return value, nil
+}
+
+func validateFallbackURL(raw string) error {
+	if len(raw) > maxFallbackURLLen {
+		return fmt.Errorf("%w: fallback URL exceeds %d bytes", ErrInvalidOption, maxFallbackURLLen)
+	}
+	if hasForbiddenURLChars(raw) {
+		return fmt.Errorf("%w: fallback URL contains invalid characters", ErrInvalidOption)
+	}
+	scheme, rest, ok := strings.Cut(raw, "://")
+	if !ok {
+		return fmt.Errorf("%w: invalid fallback", ErrInvalidOption)
+	}
+	lowerScheme := asciiLower(scheme)
+	if lowerScheme != "http" && lowerScheme != "https" {
+		return fmt.Errorf("%w: fallback URL scheme must be http or https", ErrInvalidOption)
+	}
+	if !strings.Contains(rest, "/") {
+		return fmt.Errorf("%w: fallback URL must include a path", ErrInvalidOption)
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("%w: invalid fallback URL", ErrInvalidOption)
+	}
+	if parsed.Opaque != "" || parsed.User != nil {
+		return fmt.Errorf("%w: fallback URL must not include userinfo or opaque form", ErrInvalidOption)
+	}
+	if err := validateHostPort(parsed); err != nil {
+		return err
+	}
+	if parsed.Path == "" {
+		return fmt.Errorf("%w: fallback URL must include a path", ErrInvalidOption)
+	}
+	return nil
+}
+
+func validateBaseURL(raw string) (string, error) {
+	if raw == "" || hasForbiddenURLChars(raw) {
+		return "", fmt.Errorf("%w: invalid base URL", ErrInvalidOption)
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("%w: invalid base URL", ErrInvalidOption)
+	}
+	lowerScheme := asciiLower(parsed.Scheme)
+	if lowerScheme != "http" && lowerScheme != "https" {
+		return "", fmt.Errorf("%w: base URL scheme must be http or https", ErrInvalidOption)
+	}
+	if parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return "", fmt.Errorf("%w: base URL must not contain userinfo, query, fragment, or opaque form", ErrInvalidOption)
+	}
+	if err := validateHostPort(parsed); err != nil {
+		return "", err
+	}
+	parsed.Scheme = lowerScheme
+	if parsed.Path == "" {
+		parsed.Path = "/"
+	} else if !strings.HasSuffix(parsed.Path, "/") {
+		parsed.Path += "/"
+		if parsed.RawPath != "" && !strings.HasSuffix(parsed.RawPath, "/") {
+			parsed.RawPath += "/"
+		}
+	}
+	return parsed.String(), nil
+}
+
+func validateHostPort(parsed *url.URL) error {
+	if parsed.Host == "" || strings.HasSuffix(parsed.Host, ":") {
+		return fmt.Errorf("%w: URL host is empty or has empty port", ErrInvalidOption)
+	}
+	host := parsed.Hostname()
+	if host == "" {
+		return fmt.Errorf("%w: URL hostname is empty", ErrInvalidOption)
+	}
+	if port := parsed.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("%w: invalid URL port", ErrInvalidOption)
+		}
+	}
+	if strings.HasPrefix(parsed.Host, "[") {
+		if net.ParseIP(host) == nil {
+			return fmt.Errorf("%w: invalid IP literal host", ErrInvalidOption)
+		}
+		return nil
+	}
+	if net.ParseIP(host) != nil {
+		return nil
+	}
+	if !validURLHost(host) {
+		return fmt.Errorf("%w: invalid URL hostname", ErrInvalidOption)
+	}
+	return nil
+}
+
+// validURLHost reports whether host is a DNS name: dot-separated ASCII labels
+// of letters, digits, and hyphens, at most 63 bytes each and 253 in total,
+// with no label starting or ending in a hyphen. A trailing dot is rejected.
+// An IP literal host was checked by the caller.
+func validURLHost(host string) bool {
+	if host == "" || len(host) > 253 || strings.HasSuffix(host, ".") {
+		return false
+	}
+	for label := range strings.SplitSeq(host, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := range len(label) {
+			c := label[i]
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func hasForbiddenURLChars(s string) bool {
+	for _, r := range s {
+		if unicode.IsControl(r) || unicode.IsSpace(r) || r == '\\' {
+			return true
+		}
+	}
+	return false
+}

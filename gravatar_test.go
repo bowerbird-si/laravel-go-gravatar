@@ -1,9 +1,453 @@
 package gravatar
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
 
-func TestVersion(t *testing.T) {
-	if Version == "" {
-		t.Fatal("Version is empty")
+const (
+	sampleEmail  = "someone@example.com"
+	sampleSHA256 = "72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab"
+	sampleMD5    = "16d113840f999444259f73bac9ab8b10"
+)
+
+func TestZeroValueAndDefaults(t *testing.T) {
+	var zero Gravatar
+	got, err := zero.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("zero.URL: %v", err)
+	}
+	want := "https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=80&d=mp&r=g"
+	if got != want {
+		t.Fatalf("URL = %q, want %q", got, want)
+	}
+
+	g, err := New()
+	if err != nil {
+		t.Fatalf("New(): %v", err)
+	}
+	gotNew, err := g.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("g.URL: %v", err)
+	}
+	if gotNew != want {
+		t.Fatalf("New().URL = %q, want %q", gotNew, want)
+	}
+}
+
+func TestHashAlgorithmsAndNormalization(t *testing.T) {
+	var zero Gravatar
+	got, err := zero.Hash("Someone@Example.COM")
+	if err != nil {
+		t.Fatalf("Hash: %v", err)
+	}
+	if got != sampleSHA256 {
+		t.Fatalf("SHA256 = %q, want %q", got, sampleSHA256)
+	}
+
+	// Non-ASCII characters are NOT lowercased (matching PHP 8 strtolower).
+	unicodeHash, err := zero.Hash("Ünïcödé@Example.com")
+	if err != nil {
+		t.Fatalf("unicode Hash: %v", err)
+	}
+	const wantUnicode = "fd0bb1a63d269f2e954c9cc4b694ae7931269d8bd7c5ca18953e973d882749e1"
+	if unicodeHash != wantUnicode {
+		t.Fatalf("unicode SHA256 = %q, want %q", unicodeHash, wantUnicode)
+	}
+
+	md5G, err := New(HashAlgorithm(MD5))
+	if err != nil {
+		t.Fatalf("New(MD5): %v", err)
+	}
+	gotMD5, err := md5G.Hash("someone@example.com")
+	if err != nil {
+		t.Fatalf("MD5 Hash: %v", err)
+	}
+	if gotMD5 != sampleMD5 {
+		t.Fatalf("MD5 = %q, want %q", gotMD5, sampleMD5)
+	}
+
+	// Verify PHP 6-byte trim cutset helper directly.
+	if got := normalizeEmail(" \t\n\r\x00\x0bUser@Example.COM \t\v"); got != "user@example.com" {
+		t.Fatalf("normalizeEmail = %q", got)
+	}
+}
+
+func TestOptionsAndWithImmutability(t *testing.T) {
+	base, err := New(Size(0), Extension(""), Timeout(0), Fallback(""), MaxRating(""))
+	if err != nil {
+		t.Fatalf("New(cleared): %v", err)
+	}
+	// Calling With must preserve explicit zero/empty values.
+	derived, err := base.With(Secure(true))
+	if err != nil {
+		t.Fatalf("With(Secure): %v", err)
+	}
+
+	gotBase, err := base.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("base.URL: %v", err)
+	}
+	wantBase := PublicBaseURL + sampleSHA256
+	if gotBase != wantBase {
+		t.Fatalf("empty query URL = %q, want %q (no trailing '?')", gotBase, wantBase)
+	}
+
+	gotDerived, err := derived.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("derived.URL: %v", err)
+	}
+	wantDerived := SecureBaseURL + sampleSHA256
+	if gotDerived != wantDerived {
+		t.Fatalf("derived URL = %q, want %q", gotDerived, wantDerived)
+	}
+
+	// Ensure With does not mutate base.
+	base2, err := base.With(Size(200), Fallback("identicon"), MaxRating(RatingPG), ForceDefault(true), Extension(".PNG"))
+	if err != nil {
+		t.Fatalf("With(overrides): %v", err)
+	}
+	got2, err := base2.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("base2.URL: %v", err)
+	}
+	want2 := PublicBaseURL + sampleSHA256 + ".png?s=200&d=identicon&r=pg&forcedefault=y"
+	if got2 != want2 {
+		t.Fatalf("override URL = %q, want %q", got2, want2)
+	}
+	// Base still unaffected.
+	if again, _ := base.URL(sampleEmail); again != wantBase {
+		t.Fatalf("base mutated to %q", again)
+	}
+}
+
+func TestFallbackOptionsAndRFC1738Encoding(t *testing.T) {
+	named := map[string]string{
+		"mm":        "mp",
+		"mp":        "mp",
+		"identicon": "identicon",
+		"monsterid": "monsterid",
+		"wavatar":   "wavatar",
+		"retro":     "retro",
+		"robohash":  "robohash",
+		"blank":     "blank",
+		"404":       "404",
+	}
+	for in, wantD := range named {
+		g, err := New(Fallback(in))
+		if err != nil {
+			t.Fatalf("Fallback(%q): %v", in, err)
+		}
+		u, err := g.URL(sampleEmail)
+		if err != nil {
+			t.Fatalf("URL: %v", err)
+		}
+		want := PublicBaseURL + sampleSHA256 + ".jpg?s=80&d=" + wantD + "&r=g"
+		if u != want {
+			t.Fatalf("Fallback(%q) URL = %q, want %q", in, u, want)
+		}
+	}
+
+	// Golden RFC 1738 encoding: '~' -> %7E, '*' -> %2A, '+' -> %2B, '%20' -> %2520.
+	customURL := "https://example.com/~user/a+b*c%20d.png?x=1&y=2"
+	g, err := New(Fallback(customURL))
+	if err != nil {
+		t.Fatalf("Fallback(customURL): %v", err)
+	}
+	u, err := g.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("URL: %v", err)
+	}
+	const wantEncoded = "https%3A%2F%2Fexample.com%2F%7Euser%2Fa%2Bb%2Ac%2520d.png%3Fx%3D1%26y%3D2"
+	want := PublicBaseURL + sampleSHA256 + ".jpg?s=80&d=" + wantEncoded + "&r=g"
+	if u != want {
+		t.Fatalf("RFC 1738 URL = %q, want %q", u, want)
+	}
+
+	// Verify phpURLEncode space -> '+'.
+	if got := phpURLEncode("a b~c*d-e_f.g"); got != "a+b%7Ec%2Ad-e_f.g" {
+		t.Fatalf("phpURLEncode = %q", got)
+	}
+}
+
+func TestInvalidOptions(t *testing.T) {
+	var typedNilClient *http.Client
+	cases := []struct {
+		name string
+		opt  Option
+	}{
+		{"zero option", Option{}},
+		{"size negative", Size(-1)},
+		{"size too large", Size(MaxSize + 1)},
+		{"rating invalid", MaxRating(Rating("adult"))},
+		{"extension invalid", Extension("svg")},
+		{"extension path injection", Extension("../png")},
+		{"extension double dot", Extension("..jpg")},
+		{"extension lone dot", Extension(".")},
+		{"algorithm invalid", HashAlgorithm(Algorithm(99))},
+		{"nil client", HTTPClient(nil)},
+		{"typed nil client", HTTPClient(typedNilClient)},
+		{"negative timeout", Timeout(-time.Millisecond)},
+		{"fallback unknown keyword", Fallback("initials")},
+		{"fallback javascript scheme", Fallback("javascript://a/b")},
+		{"fallback ftp scheme", Fallback("ftp://example.com/a.jpg")},
+		{"fallback mailto scheme", Fallback("mailto:a@b.c/x")},
+		{"fallback missing path", Fallback("https://example.com")},
+		{"fallback userinfo", Fallback("https://user:pass@example.com/a.jpg")},
+		{"fallback whitespace", Fallback("https://example.com/a b.jpg")},
+		{"fallback control char", Fallback("https://example.com/a\nb.jpg")},
+		{"fallback backslash", Fallback("https://example.com/a\\b.jpg")},
+		{"fallback bad port", Fallback("https://example.com:99999/a.jpg")},
+		{"fallback empty port", Fallback("https://example.com:/a.jpg")},
+		{"fallback too long", Fallback("https://example.com/" + strings.Repeat("a", 2048))},
+		{"base empty", BaseURL("")},
+		{"base ftp", BaseURL("ftp://example.com/avatar/")},
+		{"base userinfo", BaseURL("https://user:pass@example.com/avatar/")},
+		{"base query", BaseURL("https://example.com/avatar/?a=1")},
+		{"base fragment", BaseURL("https://example.com/avatar/#frag")},
+		{"base opaque", BaseURL("https:opaque/path")},
+		{"base bad port", BaseURL("https://example.com:70000/avatar/")},
+		{"base empty port", BaseURL("https://example.com:/avatar/")},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := New(tc.opt); !errors.Is(err, ErrInvalidOption) {
+				t.Fatalf("New(%s): err = %v, want ErrInvalidOption", tc.name, err)
+			}
+		})
+	}
+}
+
+func TestBaseURLAndSecurePrecedence(t *testing.T) {
+	g, err := New(BaseURL("https://mirror.example.com/avatar"))
+	if err != nil {
+		t.Fatalf("BaseURL: %v", err)
+	}
+	u, err := g.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("URL: %v", err)
+	}
+	if !strings.HasPrefix(u, "https://mirror.example.com/avatar/"+sampleSHA256+".jpg?") {
+		t.Fatalf("BaseURL result = %q", u)
+	}
+
+	g2, err := g.With(Secure(true))
+	if err != nil {
+		t.Fatalf("With(Secure): %v", err)
+	}
+	u2, err := g2.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("URL: %v", err)
+	}
+	if !strings.HasPrefix(u2, SecureBaseURL) {
+		t.Fatalf("Secure after BaseURL = %q", u2)
+	}
+}
+
+// TestInvalidEmailError checks the error URL and Exists return for an
+// invalid address: ErrInvalidEmail, never containing the address itself.
+func TestInvalidEmailError(t *testing.T) {
+	for _, addr := range []string{"", "not-an-email", " someone@example.com", "someone@example.com\n", "a@[127.0.0.1]"} {
+		var g Gravatar
+		_, err := g.URL(addr)
+		if !errors.Is(err, ErrInvalidEmail) {
+			t.Fatalf("URL(%q) = %v, want ErrInvalidEmail", addr, err)
+		}
+		if addr != "" && strings.Contains(err.Error(), addr) {
+			t.Fatalf("error message %q leaked email %q", err.Error(), addr)
+		}
+		if _, err := g.Exists(context.Background(), addr); !errors.Is(err, ErrInvalidEmail) {
+			t.Fatalf("Exists(%q) = %v, want ErrInvalidEmail", addr, err)
+		}
+	}
+}
+
+func TestExistsResponsesAndSequences(t *testing.T) {
+	var redirectHits atomic.Int32
+	redirectTarget := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		redirectHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer redirectTarget.Close()
+
+	var (
+		mu       sync.Mutex
+		gotReq   *http.Request
+		rawQuery string
+	)
+	statusCode := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotReq = r.Clone(context.Background())
+		rawQuery = r.URL.RawQuery
+		code := statusCode
+		mu.Unlock()
+		if code == http.StatusFound {
+			w.Header().Set("Location", redirectTarget.URL)
+		}
+		w.WriteHeader(code)
+	}))
+	defer srv.Close()
+
+	// Configured with forceDefault=true and fallback=identicon to verify Exists
+	// overrides d=404, strips forcedefault, keeps r=pg, and never mutates g.
+	g, err := New(
+		BaseURL(srv.URL+"/avatar"),
+		Fallback(FallbackIdenticon),
+		MaxRating(RatingPG),
+		ForceDefault(true),
+	)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	// Sequence: URL -> Exists -> URL
+	urlBefore, err := g.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("urlBefore: %v", err)
+	}
+
+	ok, err := g.Exists(context.Background(), sampleEmail)
+	if err != nil || !ok {
+		t.Fatalf("Exists(200) = (%v, %v), want (true, nil)", ok, err)
+	}
+	mu.Lock()
+	if gotReq.Method != http.MethodHead {
+		t.Fatalf("method = %q, want HEAD", gotReq.Method)
+	}
+	if ua := gotReq.Header.Get("User-Agent"); ua != userAgent {
+		t.Fatalf("User-Agent = %q, want %q", ua, userAgent)
+	}
+	if rawQuery != "s=80&d=404&r=pg" {
+		t.Fatalf("probe query = %q, want %q", rawQuery, "s=80&d=404&r=pg")
+	}
+	mu.Unlock()
+
+	urlAfter, err := g.URL(sampleEmail)
+	if err != nil {
+		t.Fatalf("urlAfter: %v", err)
+	}
+	if urlAfter != urlBefore {
+		t.Fatalf("URL changed after Exists: %q != %q", urlAfter, urlBefore)
+	}
+
+	// 404 -> (false, nil)
+	mu.Lock()
+	statusCode = http.StatusNotFound
+	mu.Unlock()
+	ok, err = g.Exists(context.Background(), sampleEmail)
+	if err != nil || ok {
+		t.Fatalf("Exists(404) = (%v, %v), want (false, nil)", ok, err)
+	}
+
+	// 302 -> ErrUnexpectedStatus and zero hits to redirect target
+	mu.Lock()
+	statusCode = http.StatusFound
+	mu.Unlock()
+	ok, err = g.Exists(context.Background(), sampleEmail)
+	if ok || !errors.Is(err, ErrUnexpectedStatus) {
+		t.Fatalf("Exists(302) = (%v, %v), want (false, ErrUnexpectedStatus)", ok, err)
+	}
+	if hits := redirectHits.Load(); hits != 0 {
+		t.Fatalf("redirect target received %d hits, want 0", hits)
+	}
+
+	// 500 -> ErrUnexpectedStatus
+	mu.Lock()
+	statusCode = http.StatusInternalServerError
+	mu.Unlock()
+	ok, err = g.Exists(context.Background(), sampleEmail)
+	if ok || !errors.Is(err, ErrUnexpectedStatus) {
+		t.Fatalf("Exists(500) = (%v, %v), want (false, ErrUnexpectedStatus)", ok, err)
+	}
+
+	// Invalid email -> ErrInvalidEmail without network call
+	if _, err := g.Exists(context.Background(), "not-an-email"); !errors.Is(err, ErrInvalidEmail) {
+		t.Fatalf("Exists(invalid email) = %v, want ErrInvalidEmail", err)
+	}
+}
+
+func TestExistsTimeoutAndDeadline(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(500 * time.Millisecond):
+			w.WriteHeader(http.StatusOK)
+		case <-r.Context().Done():
+		}
+	}))
+	defer slow.Close()
+
+	// Configured Timeout bounds request.
+	g, err := New(BaseURL(slow.URL+"/avatar"), Timeout(40*time.Millisecond))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	_, err = g.Exists(context.Background(), sampleEmail)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Exists timeout err = %v, want DeadlineExceeded", err)
+	}
+	if strings.Contains(err.Error(), sampleSHA256) {
+		t.Fatalf("transport error leaked URL/digest: %v", err)
+	}
+
+	// Earlier caller deadline takes precedence over longer Timeout.
+	gLong, err := New(BaseURL(slow.URL+"/avatar"), Timeout(5*time.Second))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	_, err = gLong.Exists(ctx, sampleEmail)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Exists caller deadline err = %v, want DeadlineExceeded", err)
+	}
+}
+
+func TestConcurrencySafety(t *testing.T) {
+	g, err := New(Size(128), Fallback(FallbackRetro))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 50 {
+				sub, err := g.With(Size(64))
+				if err != nil {
+					t.Errorf("With: %v", err)
+					return
+				}
+				if _, err := sub.URL(sampleEmail); err != nil {
+					t.Errorf("URL: %v", err)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestLiveGravatarOptIn(t *testing.T) {
+	if os.Getenv("GRAVATAR_LIVE_TEST") != "1" {
+		t.Skip("set GRAVATAR_LIVE_TEST=1 to run live Gravatar check")
+	}
+	var g Gravatar
+	exists, err := g.Exists(context.Background(), "definitely-no-gravatar-9b3f8c2a1d@example.invalid")
+	if err != nil {
+		t.Fatalf("live Exists: %v", err)
+	}
+	if exists {
+		t.Fatal("expected synthetic invalid-domain address not to have a Gravatar")
 	}
 }
