@@ -1,0 +1,134 @@
+# The PHP parity contract for this port. Format: the kit's parity/README.md.
+# Validate with `scripts/kit parity validate`; the README's parity table is generated from it.
+schema = 1
+
+[upstream]
+package = "creativeorange/gravatar"
+version = "v1.0.26"
+commit = "3789de373029c8f8b94e0f880e3dc2ac36eac918"
+license = "MIT"
+url = "https://github.com/brainpink/gravatar"
+
+# The fixtures come from their owner, the Rust port of the same package. `scripts/kit parity sync`
+# copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
+# There is no [environment] or [regenerate] here: the follower inherits both from the owner.
+[fixtures]
+count = 0
+source = "github.com/bowerbird-si/laravel-rust-gravatar@0000000000000000000000000000000000000000:conformance/fixtures"
+path = "testdata/conformance"
+[parity]
+level = "partial"
+verified = 2026-12-04
+
+[[ability]]
+id = "gravatar.get"
+upstream = "Gravatar::get($email)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.get.group"
+upstream = "Gravatar::get($email, 'group')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.get.inline"
+upstream = "Gravatar::get($email, [...])"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.fallback"
+upstream = "Gravatar::fallback($fallback)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.fallback.mm-alias"
+upstream = "Gravatar::fallback('mm')"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.fallback.url"
+upstream = "Gravatar::fallback($url)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.fallback.invalid"
+upstream = "Gravatar::fallback($invalid)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "gravatar.exists"
+upstream = "Gravatar::exists($email)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.hash"
+upstream = "hash('sha256', strtolower(trim($email)))"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.email.validate"
+upstream = "Gravatar::checkEmail($email)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.size"
+upstream = "config('gravatar.default.size')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.fallback"
+upstream = "config('gravatar.default.fallback')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.secure"
+upstream = "config('gravatar.default.secure')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.max-rating"
+upstream = "config('gravatar.default.maximumRating')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.force-default"
+upstream = "config('gravatar.default.forceDefault')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.config.force-extension"
+upstream = "config('gravatar.default.forceExtension')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "gravatar.url.query"
+upstream = "Gravatar::getUrlParameters()"
+status = "planned"
+core = true
+[[ability]]
+id = "laravel.provider"
+upstream = "GravatarServiceProvider"
+status = "planned"
+core = true
+
+[[ability]]
+id = "laravel.facade"
+upstream = "Facades\\Gravatar"
+status = "planned"
+core = false
