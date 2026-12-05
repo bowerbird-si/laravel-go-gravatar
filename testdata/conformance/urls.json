@@ -1457,6 +1457,46 @@
                 "php_type": "string",
                 "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a?s=100"
             }
+        },
+        {
+            "id": "url-group-name-with-space",
+            "description": "PHP resolves a configuration group whose key contains a space.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "small avatar": {
+                        "size": 30
+                    }
+                },
+                "group": "small avatar"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=30&d=mp&r=g"
+            }
+        },
+        {
+            "id": "url-group-dotted-name",
+            "description": "PHP resolves a nested configuration key as a group: config('gravatar.profile.thumbnail').",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "profile": {
+                        "thumbnail": {
+                            "size": 40
+                        }
+                    }
+                },
+                "group": "profile.thumbnail"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=40&d=mp&r=g"
+            }
         }
     ]
 }

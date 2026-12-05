@@ -24,7 +24,7 @@
             "forceExtension": "jpg"
         }
     },
-    "case_count": 396,
+    "case_count": 399,
     "files": {
         "differences.json": "Hand-maintained: deliberate divergences agreed across Rust and Go ports.",
         "emails.json": "Email validation corpus tested against Laravel 13 required|email (254-byte cap, CR/LF check, egulias RFCValidation).",

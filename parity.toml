@@ -13,8 +13,8 @@ url = "https://github.com/brainpink/gravatar"
 # copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
 # There is no [environment] or [regenerate] here: the follower inherits both from the owner.
 [fixtures]
-count = 396
-source = "github.com/bowerbird-si/laravel-rust-gravatar@f28c0557199147f79a77ebdf6f3bcb67a9272a50:conformance/fixtures"
+count = 399
+source = "github.com/bowerbird-si/laravel-rust-gravatar@f32c85d409bfe70064e06a85d1318df73cae1a44:conformance/fixtures"
 path = "testdata/conformance"
 [parity]
 level = "full"
@@ -403,3 +403,9 @@ tests = [
   "testdata/conformance/emails.json#email-php-accepts-rfc-comment-local",
   "testdata/conformance/emails.json#email-egulias-417-63-then-63",
 ]
+
+[[ability]]
+id = "gravatar.get.group.names"
+upstream = "PHP resolves any array key of config/gravatar.php as a group, one with a space or a dot included"
+status = "planned"
+core = false

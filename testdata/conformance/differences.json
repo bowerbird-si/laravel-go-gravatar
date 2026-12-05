@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "note": "Hand-maintained. One entry per case where a port deliberately differs from PHP's recorded result. `php` summarises what PHP does. `port` is what both ports give instead; `rust` or `go` is what one port gives when they differ from each other, and an entry with only `rust` or only `go` means the other port matches PHP. Values use the fixture vocabulary: {\"url\": ...}, {\"error\": \"invalid-email\" | \"unknown-group\" | \"invalid-fallback\" | \"invalid-rating\" | \"invalid-size\" | \"invalid-extension\"}, {\"exists\": {\"url\": ..., \"result\": \"true\" | \"false\" | \"error\"}}, or {\"steps\": [...]} for a sequence.",
+  "note": "Hand-maintained. One entry per case where a port deliberately differs from PHP's recorded result. `php` summarises what PHP does. `port` is what both ports give instead; `rust` or `go` is what one port gives when they differ from each other, and an entry with only `rust` or only `go` means the other port matches PHP. Values use the fixture vocabulary: {\"url\": ...}, {\"error\": \"invalid-email\" | \"unknown-group\" | \"invalid-group-name\" | \"invalid-fallback\" | \"invalid-rating\" | \"invalid-size\" | \"invalid-extension\"}, {\"exists\": {\"url\": ..., \"result\": \"true\" | \"false\" | \"error\"}}, or {\"steps\": [...]} for a sequence.",
   "differences": [
     {
       "case": "urls.json#url-size-over-max",
@@ -1172,7 +1172,7 @@
     {
       "case": "fallbacks.json#fallback-config-initials-passthrough",
       "ability": "gravatar.config.fallback.unvalidated",
-      "reason": "Laravel for Rust passes a keyword of lowercase letters through for Gravatar defaults the PHP package didn't know, such as `initials`; the Go port accepts only the keywords PHP lists, `404` and URLs.",
+      "reason": "Laravel for Rust reads `initials` as a keyword Gravatar documents and PHP can use from configuration; the Go port accepts only the keywords PHP lists, `404` and URLs.",
       "php": "sends the configured string as it is",
       "go": {
         "error": "invalid-fallback"
@@ -1181,9 +1181,9 @@
     {
       "case": "urls.json#url-fallback-config-bogus",
       "ability": "gravatar.config.fallback.unvalidated",
-      "reason": "Laravel for Rust passes any keyword of lowercase letters through, so a configured `bogus` reaches Gravatar; the Go port rejects it.",
+      "reason": "PHP sends any configured string to Gravatar. A fallback is a keyword Gravatar documents, `404` or an http(s) URL here, so `bogus` is rejected in both ports.",
       "php": "sends the configured string as it is",
-      "go": {
+      "port": {
         "error": "invalid-fallback"
       }
     },
@@ -1194,6 +1194,33 @@
       "php": "hashes the trimmed and lowercased address",
       "go": {
         "error": "invalid-email"
+      }
+    },
+    {
+      "case": "urls.json#url-group-name-with-space",
+      "ability": "gravatar.get.group.names",
+      "reason": "PHP resolves any array key of config/gravatar.php as a group, one with a space included. A group name here is 1 to 64 ASCII letters, digits, `_` or `-`, and not `default`, so the group can't be defined and the name is `Error::InvalidGroupName` where it is added The Go port records its own answer.",
+      "php": "builds the URL with s=30&d=mp&r=g",
+      "rust": {
+        "error": "invalid-group-name"
+      }
+    },
+    {
+      "case": "urls.json#url-group-dotted-name",
+      "ability": "gravatar.get.group.names",
+      "reason": "PHP looks a group up with config('gravatar.' . $name), so a dotted name reaches a nested key. A group name here is a single name of ASCII letters, digits, `_` or `-`, so this group can't be defined The Go port records its own answer.",
+      "php": "builds the URL with s=40&d=mp&r=g",
+      "rust": {
+        "error": "invalid-group-name"
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-fluent-bogus-word",
+      "ability": "gravatar.fallback.invalid",
+      "reason": "PHP silently ignores a fallback it doesn't recognise and serves the configured image. An unknown fallback is `Error::InvalidFallback` here, whether it looks like a keyword or not.",
+      "php": "serves the configured fallback (d=mp)",
+      "port": {
+        "error": "invalid-fallback"
       }
     }
   ]

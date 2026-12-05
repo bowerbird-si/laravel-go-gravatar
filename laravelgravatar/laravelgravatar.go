@@ -58,11 +58,17 @@ func New(opts ...gravatar.Option) (Package, error) {
 }
 
 // WithGroup returns a copy of p with a named configuration group layered over
-// the default group (equivalent to named groups in PHP config/gravatar.php).
-// Passing "" or "default" as name returns [gravatar.ErrInvalidOption].
+// the default group, like a named array in PHP's config/gravatar.php.
+//
+// A group name is 1 to 64 ASCII letters, digits, hyphens, or underscores, and
+// case-sensitive: "small-secure" and "Small-Secure" are two groups. "default"
+// names the default group, so it cannot be given to another, and neither can
+// an empty name; both are [gravatar.ErrInvalidGroupName]. PHP reads a group
+// with Laravel's dot notation, so a name such as "profile.thumbnail" reaches
+// into a nested array there. Go keeps names flat and refuses the dot.
 func (p Package) WithGroup(name string, opts ...gravatar.Option) (Package, error) {
-	if name == "" || name == "default" {
-		return Package{}, fmt.Errorf("%w: group name %q is reserved or empty", gravatar.ErrInvalidOption, name)
+	if err := gravatar.ValidGroupName(name); err != nil {
+		return Package{}, err
 	}
 	if _, err := gravatar.New(opts...); err != nil {
 		return Package{}, err

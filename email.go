@@ -97,6 +97,11 @@ func validEmail(text string) bool {
 // localPartEnd parses the local part of text and returns the index of the '@'
 // that ends it. ok is false when the local part is malformed, when the
 // address has no '@', or when a second '@' follows outside quotes.
+//
+// The local part is dot-separated atoms. An atom is a run of atext or one
+// quoted string, and a quoted string only starts an atom: it begins the local
+// part or follows a dot. So a."b" is an address, while ab"cd" and a.b"c" are
+// not, since an atom cannot be half unquoted and half quoted.
 func localPartEnd(text string) (int, bool) {
 	for i := 0; i < len(text); {
 		switch c := text[i]; {
@@ -111,11 +116,11 @@ func localPartEnd(text string) (int, bool) {
 			}
 			i++
 		case c == '"':
-			end := closingQuote(text, i)
-			if end < 0 {
-				return 0, false
+			if i > 0 && text[i-1] != '.' {
+				return 0, false // a quoted string must start an atom
 			}
-			if !validQuotedString(text[i+1 : end]) {
+			end := closingQuote(text, i)
+			if end < 0 || !validQuotedString(text[i+1:end]) {
 				return 0, false
 			}
 			i = end + 1

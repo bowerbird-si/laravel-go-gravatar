@@ -91,6 +91,9 @@ var (
 	// ErrInvalidBaseURL reports a base URL that is not an absolute http or
 	// https URL without userinfo, query, or fragment.
 	ErrInvalidBaseURL = optionError{"base URL"}
+	// ErrInvalidGroupName reports a group name that is not 1 to 64 ASCII
+	// letters, digits, hyphens, or underscores, or that reuses "default".
+	ErrInvalidGroupName = optionError{"group name"}
 	// ErrUnknownGroup reports a named configuration group that is not defined.
 	// PHP throws a TypeError for it on PHP 8.
 	ErrUnknownGroup = errors.New("gravatar: unknown config group")
@@ -150,6 +153,33 @@ func categorizeRequestError(err error, ctx, reqCtx context.Context) error {
 	default:
 		return &transportError{kind: ErrRequestFailed}
 	}
+}
+
+// MaxGroupNameLen is the longest group name ValidGroupName accepts.
+const MaxGroupNameLen = 64
+
+// ValidGroupName reports whether name can name a configuration group, as
+// laravelgravatar's WithGroup requires: 1 to [MaxGroupNameLen] ASCII letters,
+// digits, hyphens, or underscores, and not "default", which names the default
+// group. It returns [ErrInvalidGroupName], which also matches
+// [ErrInvalidOption], for any other name.
+//
+// Only ASCII is accepted, so no Unicode look-alike can stand in for another
+// group's name, and a dot is refused because PHP reads a dotted group name
+// through Laravel's dot notation, reaching into a nested array.
+func ValidGroupName(name string) error {
+	if name == "default" || name == "" {
+		return fmt.Errorf("%w %q: the default group's name cannot be reused", ErrInvalidGroupName, name)
+	}
+	if len(name) > MaxGroupNameLen {
+		return fmt.Errorf("%w: a group name is at most %d characters", ErrInvalidGroupName, MaxGroupNameLen)
+	}
+	for i := range len(name) {
+		if c := name[i]; !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return fmt.Errorf("%w %q: use ASCII letters, digits, hyphens and underscores", ErrInvalidGroupName, name)
+		}
+	}
+	return nil
 }
 
 // optionError is an invalid-option error of one kind. It matches both itself

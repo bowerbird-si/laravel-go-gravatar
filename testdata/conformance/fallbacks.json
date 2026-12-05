@@ -597,6 +597,20 @@
                 "php_type": "string",
                 "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=https%3A%2F%2Fxn--e28h%2Fa.png&r=g"
             }
+        },
+        {
+            "id": "fallback-fluent-bogus-word",
+            "description": "A lowercase word that isn't a keyword is ignored by PHP's fallback(); the configured fallback is served.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "bogus"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+            }
         }
     ]
 }
