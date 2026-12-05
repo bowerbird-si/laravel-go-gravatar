@@ -94,8 +94,11 @@ gravatar.HashAlgorithm(gravatar.SHA256) // the default
 gravatar.HashAlgorithm(gravatar.MD5)
 ```
 
-Gravatar accepts both. Use `MD5` only for code that still works with MD5 hashes. PHP has no equivalent;
-it always uses SHA-256.
+`SHA256` is the default and the only algorithm PHP uses. `MD5` exists for callers whose stored hashes
+are MD5: the option changes only how the address is hashed here, so the same address gives the URL it
+always gave under MD5. Gravatar still served an MD5-hashed avatar when this was checked on 5 December
+2026, but its documentation now describes SHA-256 alone and does not promise MD5, so take `MD5` as a
+legacy path with no guarantee behind it, and prefer `SHA256` for anything new.
 
 ## HTTP client and timeout
 

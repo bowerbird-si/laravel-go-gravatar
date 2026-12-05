@@ -178,7 +178,8 @@ whitespace fails validation in both.
 
 ### Only in Go
 
-`HashAlgorithm(gravatar.MD5)` for callers that still need MD5 hashes, `BaseURL` for a mirror or a test
+`HashAlgorithm(gravatar.MD5)` to hash an address the legacy way, for callers whose stored hashes are
+MD5 (Gravatar served them when checked, without documenting that it will), `BaseURL` for a mirror or a test
 server, `HTTPClient` to send `Exists` through your own client, and `Timeout` to bound it.
 
 ## Installation and configuration
