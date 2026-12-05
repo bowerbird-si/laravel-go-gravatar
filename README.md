@@ -108,10 +108,12 @@ Each item is a `diverged` row in [`parity.toml`](parity.toml), checked against P
 
 ### `Exists`
 
-- **Transport.** PHP's `exists()` uses `@get_headers()`: a `GET` with no timeout that follows
-  redirects, where a network failure returns the same `false` as a missing avatar. Go sends one `HEAD`
-  request with a 5 second default timeout and redirects disabled, and returns an error for a failed
-  request.
+- **Transport.** PHP's `exists()` uses `@get_headers()`: a `GET` that follows redirects and waits up to
+  PHP's `default_socket_timeout`, 60 seconds by default, and a network failure returns the same `false`
+  as a missing avatar. Go makes a `HEAD` request with a 5 second default limit and redirects disabled,
+  and returns an error for a failed request. It makes one attempt, but Go's transport can send a `HEAD`
+  again when a connection failed before the request was written. A client you supply with `HTTPClient`
+  keeps its own redirect and retry policy.
 - **Status.** PHP searches the first status line for the text `200` and returns its offset, so a `5200`
   counts as found and a `500` as missing. Go returns `(true, nil)` for 200, `(false, nil)` for 404, and
   `ErrUnexpectedStatus` for any other status.
@@ -143,9 +145,10 @@ whitespace fails validation in both.
 
 ### Options
 
-- **Fallback is a closed list.** PHP's `fallback()` silently ignores a value it doesn't recognise and
-  rejects `'404'`, while a *configured* fallback is sent as it is (`mm` stays `mm`) and its URL check
-  accepts `javascript:`, `file:`, user information and malformed URLs. Go's `Fallback` accepts the seven
+- **Fallback is a closed list, checked in one place.** PHP's fluent `fallback()` runs its own check: it
+  silently ignores a value it doesn't recognise, rejects `'404'`, and its URL check accepts
+  `javascript:`, `file:`, `ftp:`, user information and malformed URLs. A fallback set in the
+  configuration skips even that and is sent as it is, so `mm` stays `mm`. Go's `Fallback` accepts the seven
   Gravatar default images (`mm` becomes `mp`), `404`, or an `http`/`https` URL with a host and a path;
   anything else, including `""`, is `ErrInvalidFallback`. Gravatar has added default images since, such
   as `initials` and `color`; Go rejects them, so use a URL fallback instead. See

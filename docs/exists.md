@@ -11,10 +11,16 @@ ok, err := g.Exists(ctx, email)
 | 200 | `true, nil` |
 | 404 | `false, nil` |
 | Any other status | `false`, an error matching `gravatar.ErrUnexpectedStatus` |
-| No answer, or the time limit passed | `false`, the transport or context error |
+| No answer | `false`, an error matching `gravatar.ErrRequestFailed` |
+| Cancelled, or the time limit passed | `false`, an error matching `gravatar.ErrRequestCancelled` or `gravatar.ErrRequestTimeout` |
 
 An invalid address returns `gravatar.ErrInvalidEmail` without a request, and a nil `ctx` returns
 `gravatar.ErrInvalidOption`.
+
+The three request errors keep nothing from the transport. Its message can contain the request URL, and
+so the hash of the address, so `Exists` returns the category alone. `ErrRequestCancelled` also matches
+`context.Canceled` and `ErrRequestTimeout` also matches `context.DeadlineExceeded`, so a caller can still
+tell a timeout from a failure.
 
 ## The request
 
@@ -57,14 +63,20 @@ g, err := gravatar.New(gravatar.HTTPClient(&http.Client{Transport: myTransport})
 for concurrent use. Use it for a proxy, tracing, or a test double. With `BaseURL` you can also point the
 request at an `httptest.Server`.
 
-Under Laravel for Go, `laravelgravatar` sends the request through the application's HTTP client, so
-`httpclienttest` fakes answer it; see [Laravel for Go](laravel.md#testing-exists).
+`Exists` makes one attempt and does not follow redirects or retry on its own. Go's transport can still
+send a `HEAD` request again when a keep-alive connection was closed before the request was written, which
+is safe for a request that changes nothing. A client you supply with `HTTPClient` keeps its own redirect
+and retry policy.
+
+Under Laravel for Go, `laravelgravatar` sends the request through the application's HTTP client, with
+redirects and retries off and without the application's headers, query parameters or hooks; see
+[Laravel for Go](laravel.md#testing-exists).
 
 ## How PHP differs
 
-PHP's `exists()` uses `@get_headers()`: a `GET` with no time limit that follows redirects. It searches
-the first status line for the text `200`, so a `5200` counts as found, and it returns the same `false`
-for a 404, a 500 and a network failure. It also keeps `forcedefault=y` in the request, so with
+PHP's `exists()` uses `@get_headers()`: a `GET` that follows redirects and waits up to PHP's
+`default_socket_timeout`, 60 seconds by default. It searches the first status line for the text `200`,
+so a `5200` counts as found, and it returns the same `false` for a 404, a 500 and a network failure. It also keeps `forcedefault=y` in the request, so with
 `forceDefault` on, every address answers 404. And after any earlier `get()` on the same instance, PHP
 sends `d=mp` instead of `d=404` and never reports a missing avatar. Go has none of these behaviours.
 
