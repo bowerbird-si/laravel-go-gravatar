@@ -35,17 +35,19 @@ func Size(px int) Option {
 	}}
 }
 
-// Fallback sets the default image fallback (PHP fallback, d query parameter).
+// Fallback sets the default image shown when an address has no avatar (PHP
+// fallback, the d query parameter).
 //
-// It accepts:
-//   - "" to omit the d parameter,
-//   - a named Gravatar fallback ("mp", "identicon", "monsterid", "wavatar",
-//     "retro", "robohash", "blank", "404"; "mm" is normalized to "mp"),
-//   - an http or https URL with a valid host, explicit path, no userinfo,
-//     no whitespace/control characters, and length at most 2048 bytes.
+// It accepts a named Gravatar default image ("mp", "identicon", "monsterid",
+// "wavatar", "retro", "robohash", "blank"; "mm" is normalised to "mp", as
+// PHP's fallback() does), "404" to get a not-found response instead of an
+// image, or an http or https URL of your own with a host and a path, no
+// userinfo, no whitespace or control characters, and at most 2048 bytes.
+// Anything else, including "", is [ErrInvalidFallback]; use [NoFallback] to
+// leave the parameter out.
 //
-// Note that Gravatar itself fetches custom fallback URLs and requires them to
-// be publicly reachable over standard ports.
+// Gravatar fetches a URL fallback itself, so it has to be reachable from the
+// public internet.
 func Fallback(value string) Option {
 	return Option{apply: func(cfg *config) error {
 		normalized, err := validateFallback(value)
@@ -53,6 +55,15 @@ func Fallback(value string) Option {
 			return err
 		}
 		cfg.fallback = normalized
+		return nil
+	}}
+}
+
+// NoFallback leaves the d parameter out, so Gravatar shows its own default
+// image. PHP omits the parameter when the configured fallback is empty.
+func NoFallback() Option {
+	return Option{apply: func(cfg *config) error {
+		cfg.fallback = ""
 		return nil
 	}}
 }
@@ -186,8 +197,10 @@ func validateExtension(ext string) (string, error) {
 	if ext == "" {
 		return "", nil
 	}
-	trimmed := strings.TrimPrefix(ext, ".")
-	lower := asciiLower(trimmed)
+	if strings.HasPrefix(ext, ".") {
+		return "", fmt.Errorf("%w %q: give the extension without a leading dot", ErrInvalidExtension, ext)
+	}
+	lower := asciiLower(ext)
 	switch lower {
 	case "jpg", "jpeg", "png", "gif", "webp":
 		return lower, nil
@@ -198,7 +211,7 @@ func validateExtension(ext string) (string, error) {
 
 func validateFallback(value string) (string, error) {
 	if value == "" {
-		return "", nil
+		return "", fmt.Errorf("%w: empty; use NoFallback to leave the parameter out", ErrInvalidFallback)
 	}
 	if value == "mm" {
 		return FallbackMysteryPerson, nil
@@ -219,7 +232,14 @@ func validateFallbackURL(raw string) error {
 		return fmt.Errorf("%w: fallback URL exceeds %d bytes", ErrInvalidFallback, maxFallbackURLLen)
 	}
 	if hasForbiddenURLChars(raw) {
-		return fmt.Errorf("%w: fallback URL contains invalid characters", ErrInvalidFallback)
+		return fmt.Errorf("%w: fallback URL contains whitespace, a control character, or a backslash", ErrInvalidFallback)
+	}
+	// PHP's filter accepts ASCII URLs only. A non-ASCII character has to be
+	// percent-encoded, as it would be in the request Gravatar makes.
+	for i := range len(raw) {
+		if raw[i] > unicode.MaxASCII {
+			return fmt.Errorf("%w: fallback URL must be ASCII; percent-encode it", ErrInvalidFallback)
+		}
 	}
 	scheme, rest, ok := strings.Cut(raw, "://")
 	if !ok {
@@ -310,15 +330,19 @@ func validateHostPort(parsed *url.URL, invalid error) error {
 	return nil
 }
 
-// validURLHost reports whether host is a DNS name: dot-separated ASCII labels
-// of letters, digits, and hyphens, at most 63 bytes each and 253 in total,
-// with no label starting or ending in a hyphen. A trailing dot is rejected.
-// An IP literal host was checked by the caller.
+// validURLHost reports whether host is a name that resolves: dot-separated
+// ASCII labels of letters, digits, and hyphens, none starting or ending with
+// a hyphen, at most 63 bytes each. A trailing dot, the fully qualified form
+// of a name, is allowed. When the last label is all digits the name has to be
+// an IPv4 address in dotted-decimal notation, as a resolver reads it, so
+// 999.999.999.999 is not a host. An IPv6 literal was checked by the caller.
 func validURLHost(host string) bool {
-	if host == "" || len(host) > 253 || strings.HasSuffix(host, ".") {
+	host = strings.TrimSuffix(host, ".")
+	if host == "" || len(host) > 253 {
 		return false
 	}
-	for label := range strings.SplitSeq(host, ".") {
+	labels := strings.Split(host, ".")
+	for _, label := range labels {
 		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
 			return false
 		}
@@ -328,6 +352,10 @@ func validURLHost(host string) bool {
 				return false
 			}
 		}
+	}
+	last := labels[len(labels)-1]
+	if !strings.ContainsFunc(last, func(r rune) bool { return r < '0' || r > '9' }) {
+		return net.ParseIP(host).To4() != nil
 	}
 	return true
 }

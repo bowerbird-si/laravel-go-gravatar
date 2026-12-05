@@ -64,7 +64,7 @@ See the [guide](docs/index.md).
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-21 tests · 396 PHP fixtures (counted by `kit readme`)
+22 tests · 396 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

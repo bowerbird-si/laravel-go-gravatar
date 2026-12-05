@@ -18,7 +18,7 @@ func TestOptionErrorSentinels(t *testing.T) {
 		{MaxRating(Rating("PG")), ErrInvalidRating},
 		{MaxRating(Rating("adult")), ErrInvalidRating},
 		{Extension("svg"), ErrInvalidExtension},
-		{Extension(".jpg"), nil}, // a leading dot is accepted
+		{Extension(".jpg"), ErrInvalidExtension}, // a leading dot would double in the path
 		{Fallback("initials"), ErrInvalidFallback},
 		{Fallback("javascript://a/b"), ErrInvalidFallback},
 		{Fallback("https://user:pass@example.com/a.jpg"), ErrInvalidFallback},

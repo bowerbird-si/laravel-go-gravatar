@@ -236,13 +236,15 @@ func optionsFromEnv(env *config.Env) ([]gravatar.Option, error) {
 	}
 
 	if raw, ok := env.Lookup("GRAVATAR_FALLBACK"); ok {
-		val := raw
-		if strings.EqualFold(val, "none") {
-			val = ""
-		}
-		opt := gravatar.Fallback(val)
-		if _, err := gravatar.New(opt); err != nil {
-			return nil, fmt.Errorf("%w: GRAVATAR_FALLBACK is invalid", gravatar.ErrInvalidOption)
+		// "none" leaves the d parameter out, since an empty value counts as unset.
+		var opt gravatar.Option
+		if strings.EqualFold(raw, "none") {
+			opt = gravatar.NoFallback()
+		} else {
+			opt = gravatar.Fallback(raw)
+			if _, err := gravatar.New(opt); err != nil {
+				return nil, fmt.Errorf("%w: GRAVATAR_FALLBACK is not a default image or an http(s) URL", gravatar.ErrInvalidOption)
+			}
 		}
 		opts = append(opts, opt)
 	}

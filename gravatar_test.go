@@ -82,7 +82,7 @@ func TestHashAlgorithmsAndNormalization(t *testing.T) {
 }
 
 func TestOptionsAndWithImmutability(t *testing.T) {
-	base, err := New(Size(0), Extension(""), Timeout(0), Fallback(""), MaxRating(""))
+	base, err := New(Size(0), Extension(""), Timeout(0), NoFallback(), MaxRating(""))
 	if err != nil {
 		t.Fatalf("New(cleared): %v", err)
 	}
@@ -111,7 +111,7 @@ func TestOptionsAndWithImmutability(t *testing.T) {
 	}
 
 	// Ensure With does not mutate base.
-	base2, err := base.With(Size(200), Fallback("identicon"), MaxRating(RatingPG), ForceDefault(true), Extension(".PNG"))
+	base2, err := base.With(Size(200), Fallback("identicon"), MaxRating(RatingPG), ForceDefault(true), Extension("PNG"))
 	if err != nil {
 		t.Fatalf("With(overrides): %v", err)
 	}
