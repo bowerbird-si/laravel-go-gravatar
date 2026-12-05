@@ -63,17 +63,25 @@ func asciiLower(s string) string {
 // rule). It validates the original text; trimming and lowercasing happen only
 // when hashing.
 //
-// It agrees with PHP on every address that can receive mail. Where PHP's rule
-// only asks whether Egulias\EmailValidator's parser finds no error, this port
-// is stricter and rejects input no mail system accepts. "Differences from
-// PHP" in the README lists these:
+// The rule is a deliberate subset of what the mail standards allow and of what
+// PHP accepts. It agrees with PHP on every address in everyday use, and is
+// narrower in two ways that matter to a real address: it refuses domain
+// literals, such as a@[127.0.0.1], which SMTP delivers to, and any character
+// outside ASCII letters, digits, hyphens and dots, which SMTPUTF8 permits
+// (non-ASCII letters are taken). It also rejects what PHP accepts by accident
+// of its lexer:
 //
 //   - NUL bytes and other control characters;
 //   - comments, such as a(b)c@example.com;
 //   - whitespace and backslash escapes in the address;
-//   - domain literals, such as a@[127.0.0.1];
-//   - symbols, emoji, format characters, combining marks, and the fullwidth
-//     dot alternatives in a domain, which PHP's lexer lets through.
+//   - fullwidth digits, combining marks, emoji and format characters, and the
+//     fullwidth dot alternatives in a domain;
+//   - a quoted string that does not start an atom, such as ab"cd"@example.com.
+//
+// It is wider than PHP in two places, both allowed by RFC 5322: a domain
+// label of 63 bytes that follows another (egulias/EmailValidator#417), and a
+// quoted string ending in an escaped backslash. "Differences from PHP" in the
+// README lists all of these.
 //
 // The rules: valid UTF-8; at most 254 bytes; no control characters; a local
 // part and a domain separated by the first '@' outside quotes; a local part

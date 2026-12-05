@@ -1,4 +1,4 @@
-# Validate the address as a deliverable one, not as PHP's parser does
+# Validate the address as an ordinary one, not as PHP's parser does
 
 ## Context
 
@@ -17,13 +17,18 @@ produces a URL for an address nobody typed.
 
 ## Decision
 
-`validEmail` agrees with PHP on every address that can receive mail, is stricter where PHP's verdict
-is an accident of its lexer, and fixes #417. Concretely, Go rejects NUL and other control characters,
-comments, whitespace, backslash escapes, domain literals, and any rune that is not an ASCII letter,
-digit, hyphen, dot or one of the atext specials, or a non-ASCII letter. It accepts an empty quoted
-local part and a quoted string ending in an escaped backslash, both allowed by RFC 5322 and rejected
-by PHP's lexer. Lengths follow PHP: 254 bytes for the address, no rule for the local part, a domain of
-at most 253 bytes and labels of at most 63 bytes measured on the punycode form.
+`validEmail` agrees with PHP on every address in everyday use, and enforces a deliberate subset of
+what the standards allow. It is narrower than SMTP in two ways, on purpose: it refuses domain
+literals, which SMTP delivers to but almost no mail provider issues, and any character outside ASCII
+letters, digits, hyphens and dots, which SMTPUTF8 permits; non-ASCII letters are taken. It rejects
+what PHP accepts by accident of its lexer: NUL and other control characters, comments, whitespace,
+backslash escapes, and non-letter Unicode such as fullwidth digits, the dot alternatives, combining
+marks and circled digits. A quoted string has to start an atom, so `a."b"` is valid and `ab"cd"`,
+`a.b"c"` and `a""` are not. It is wider than PHP in two places, both allowed by RFC 5322: a quoted
+string ending in an escaped backslash, and the fix for #417, a 63-byte label that follows another.
+An empty quoted local part (`""@example.com`) is valid in both. Lengths follow PHP: 254 bytes for the
+address, no rule for the local part, a domain of at most 253 bytes and labels of at most 63 bytes
+measured on the punycode form.
 
 The address is validated before any trimming or lowercasing, as PHP does. The hash then uses PHP's
 six trim characters and lowercases ASCII only.
@@ -39,7 +44,8 @@ Every difference from PHP is recorded in the shared fixtures' `differences.json`
 ## Consequences
 
 - A user whose PHP application accepted one of these addresses gets `ErrInvalidEmail` after the port.
-  The error never contains the address.
+  The two that can bite a real user are a domain literal and a non-letter character outside ASCII;
+  the README and `docs/email-validation.md` name them. The error never contains the address.
 - The two ports of this package differ here: the Rust port follows its framework's `email` rule and
   accepts emoji and format characters. Each `parity.toml` states its own reason.
 - The Rust port of this package owns the fixtures, so a new edge case goes there first and is synced.

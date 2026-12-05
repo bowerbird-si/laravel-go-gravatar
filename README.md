@@ -1,7 +1,7 @@
 # laravel-go-gravatar
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20396%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20399%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`creativeorange/gravatar`](https://github.com/brainpink/gravatar): build Gravatar avatar URLs
@@ -90,7 +90,7 @@ Follows [creativeorange/gravatar](https://github.com/brainpink/gravatar) 1.0.26 
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 31 | 16 | 15 | 0 | 396 | 2026-12-05 |
+| full | 32 | 16 | 15 | 1 | 399 | 2026-12-05 |
 
 Every ability is listed in [`parity.toml`](parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
@@ -122,11 +122,15 @@ A 404 also covers an avatar that exists but is rated above the configured maximu
 
 ### Email validation
 
-- **Stricter on input that can't receive mail.** PHP applies Laravel's `required|email` rule, which only
-  asks whether `egulias/email-validator`'s parser finds no error. Go agrees with PHP on every
-  deliverable address, and rejects NUL bytes, comments (`a(b)c@example.com`), whitespace and Unicode
-  separators, backslash escapes, domain literals (`a@[127.0.0.1]`), and non-letter Unicode such as
-  fullwidth digits, the dot alternatives `。｡．·․`, combining marks, circled digits and roman numerals.
+- **A deliberate subset of what PHP and the mail standards allow.** PHP applies Laravel's
+  `required|email` rule, which only asks whether `egulias/email-validator`'s parser finds no error. Go
+  accepts every address in everyday use and agrees with PHP on all of them. It is narrower in two ways
+  that matter to a real address: it rejects domain literals, such as `postmaster@[127.0.0.1]`, which
+  SMTP delivers to, and any character outside ASCII letters, digits, hyphens and dots, which SMTPUTF8
+  permits. It also rejects what PHP takes by accident: NUL bytes, comments (`a(b)c@example.com`),
+  whitespace and Unicode separators, backslash escapes, fullwidth digits, the dot alternatives
+  `。｡．·․`, combining marks, circled digits and roman numerals. See
+  [Email validation](docs/email-validation.md) for the exact rule.
 - **More permissive in two places.** Go accepts a valid 63-byte domain label that follows another label,
   which PHP rejects ([egulias/EmailValidator#417](https://github.com/egulias/EmailValidator/issues/417)),
   and a quoted local part ending in an escaped backslash, which RFC 5322 allows and PHP's lexer rejects.
@@ -224,7 +228,7 @@ the app at startup with `ErrInvalidOption`.
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-22 tests · 396 PHP fixtures (counted by `kit readme`)
+24 tests · 399 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

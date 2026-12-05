@@ -24,18 +24,29 @@ An address is accepted when it:
 
 Letters outside ASCII are accepted in both parts (`jörg@örwell.example`), as in PHP.
 
-## Where Go is stricter than PHP
+## Where Go is narrower
 
-Laravel's rule only asks whether `egulias/email-validator`'s parser finds an error, so PHP accepts some
-input that no mail system delivers to. Go agrees with PHP on every deliverable address, and rejects:
+Go's rule is a subset of what the mail standards allow, and of what PHP accepts. It is narrower than
+the standards in two ways, and a user with one of these addresses will get `ErrInvalidEmail`:
 
-- NUL bytes;
+- **Domain literals** are refused: `postmaster@[127.0.0.1]`, `a@[IPv6:2001:db8::1]`. SMTP delivers to
+  them, and PHP accepts them, but a Gravatar account belongs to a person or a mailbox at a named
+  domain, and almost no mail provider issues them.
+- **Only ASCII letters, digits, hyphens and dots** are accepted outside the quoted local part.
+  SMTPUTF8 permits any UTF-8 character, and PHP passes through any non-ASCII character that is not a
+  symbol or a control character. Go takes non-ASCII letters, and refuses the rest: fullwidth digits,
+  the dot alternatives `。｡．·․`, combining marks, circled digits and roman numerals.
+
+It is also narrower than PHP on input PHP takes by accident:
+
+- NUL bytes and other control characters;
 - comments, such as `(note)` in the local part or the domain;
 - whitespace and Unicode separators, such as a no-break space or an ideographic space, in the address;
 - backslash escapes outside a quoted string, such as `a\@example.com`;
-- domain literals, such as `a@[127.0.0.1]` and `a@[IPv6:2001:db8::1]`;
-- non-letter Unicode: fullwidth digits, the dot alternatives `。｡．·․`, combining marks, circled digits
-  and roman numerals.
+- a quoted string that does not start an atom: `ab"cd"@example.com`, `a.b"c"@example.com` and
+  `a""@example.com`. PHP's lexer misses the last one because an empty quoted string yields no token.
+
+A quoted string may contain `@` and `.`, so `"a@b"@example.com` is one address.
 
 ## Where Go is more permissive
 
