@@ -111,12 +111,16 @@ func (p Package) Register(app *laravel.Registrar) error {
 
 	resolvedGroups := make(map[string]gravatar.Gravatar, len(p.groups))
 	for name, groupOpts := range p.groups {
-		if name == "" || name == "default" {
-			return fmt.Errorf("%w: group name %q is reserved or empty", gravatar.ErrInvalidOption, name)
+		// WithGroup has already checked the name and the options, so both
+		// errors below are unreachable through the public constructors. They
+		// stay as guards, and neither repeats the name: a group name can be
+		// anything, and an error ends up in a log.
+		if err := gravatar.ValidGroupName(name); err != nil {
+			return err
 		}
 		g, err := defaultG.With(groupOpts...)
 		if err != nil {
-			return fmt.Errorf("laravelgravatar: group %q: %w", name, err)
+			return err
 		}
 		resolvedGroups[name] = g
 	}

@@ -72,6 +72,12 @@ const (
 //
 // Each invalid-option error also matches [ErrInvalidOption], so a caller can
 // handle any bad option alike or tell one kind from another.
+//
+// No error contains a value the caller supplied as a string: not an email
+// address, not a group name, not a rating, an extension or a port. Such a
+// value can be anything, including the hash of an address, and an error ends
+// up in a log. The sentinel and a fixed sentence say which option is wrong
+// and how; numbers, which cannot carry text, are included.
 var (
 	// ErrInvalidEmail reports that an email address failed validation.
 	// Error messages never contain the email address.
@@ -103,8 +109,8 @@ var (
 	// cancelled. The error also matches context.Canceled.
 	ErrRequestCancelled = errors.New("gravatar: request cancelled")
 	// ErrRequestTimeout reports that Exists ran out of time: its context's
-	// deadline, or the Timeout option. The error also matches
-	// context.DeadlineExceeded.
+	// deadline, the Timeout option, or a timeout reported by the client. The
+	// error also matches context.DeadlineExceeded.
 	ErrRequestTimeout = errors.New("gravatar: request timed out")
 	// ErrRequestFailed reports that Exists could not reach Gravatar: a DNS,
 	// connection or TLS failure. The error carries no detail from the
@@ -143,16 +149,28 @@ func categorizeRequestError(err error, ctx, reqCtx context.Context) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, context.Canceled) || errors.Is(reqCtx.Err(), context.Canceled):
+	case errors.Is(reqCtx.Err(), context.Canceled):
 		return &transportError{kind: ErrRequestCancelled, cause: context.Canceled}
-	case errors.Is(err, context.DeadlineExceeded) || errors.Is(reqCtx.Err(), context.DeadlineExceeded):
+	case errors.Is(reqCtx.Err(), context.DeadlineExceeded):
 		return &transportError{kind: ErrRequestTimeout, cause: context.DeadlineExceeded}
-	case errors.Is(err, ctx.Err()) && ctx.Err() != nil:
-		// The caller's context ended with another cause.
-		return &transportError{kind: ErrRequestCancelled, cause: context.Cause(ctx)}
+	case errors.Is(err, context.Canceled):
+		return &transportError{kind: ErrRequestCancelled, cause: context.Canceled}
+	case errors.Is(err, context.DeadlineExceeded):
+		return &transportError{kind: ErrRequestTimeout, cause: context.DeadlineExceeded}
+	case isTimeout(err):
+		// A client's own timeout error, such as a dial or TLS deadline, which
+		// does not wrap context.DeadlineExceeded.
+		return &transportError{kind: ErrRequestTimeout, cause: context.DeadlineExceeded}
 	default:
 		return &transportError{kind: ErrRequestFailed}
 	}
+}
+
+// isTimeout reports whether err is, or wraps, an error that says it timed out.
+// It is checked by type, never by message.
+func isTimeout(err error) bool {
+	var timedOut interface{ Timeout() bool }
+	return errors.As(err, &timedOut) && timedOut.Timeout()
 }
 
 // MaxGroupNameLen is the longest group name ValidGroupName accepts.

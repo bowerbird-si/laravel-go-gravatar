@@ -111,7 +111,7 @@ func MaxRating(r Rating) Option {
 			cfg.rating = r
 			return nil
 		default:
-			return fmt.Errorf("%w %q: must be g, pg, r, or x", ErrInvalidRating, r)
+			return fmt.Errorf("%w: must be g, pg, r, or x", ErrInvalidRating)
 		}
 	}}
 }
@@ -200,14 +200,14 @@ func validateExtension(ext string) (string, error) {
 		return "", nil
 	}
 	if strings.HasPrefix(ext, ".") {
-		return "", fmt.Errorf("%w %q: give the extension without a leading dot", ErrInvalidExtension, ext)
+		return "", fmt.Errorf("%w: give the extension without a leading dot", ErrInvalidExtension)
 	}
 	lower := asciiLower(ext)
 	switch lower {
 	case "jpg", "jpeg", "png", "gif", "webp":
 		return lower, nil
 	default:
-		return "", fmt.Errorf("%w %q: must be jpg, jpeg, png, gif, or webp", ErrInvalidExtension, ext)
+		return "", fmt.Errorf("%w: must be jpg, jpeg, png, gif, or webp", ErrInvalidExtension)
 	}
 }
 
@@ -314,7 +314,7 @@ func validateHostPort(parsed *url.URL, invalid error) error {
 	if port := parsed.Port(); port != "" {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {
-			return fmt.Errorf("%w: invalid port %q", invalid, port)
+			return fmt.Errorf("%w: the port is not between 1 and 65535", invalid)
 		}
 	}
 	if strings.HasPrefix(parsed.Host, "[") {
