@@ -99,8 +99,6 @@ type portStepResult struct {
 	Exists *portExists `json:"exists"`
 }
 
-func (p portStepResult) empty() bool { return p.URL == nil && p.Error == "" && p.Exists == nil }
-
 type difference struct {
 	Case    string          `json:"case"`
 	Ability string          `json:"ability"`
