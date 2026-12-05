@@ -37,6 +37,8 @@ upstream = "Gravatar::get($email, 'group')"
 status = "covered"
 core = true
 tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExistsFake",
+  "testdata/conformance/urls.json#url-group-unknown-empty-string",
   "gravatar_test.go::TestOptionsAndWithImmutability",
   "testdata/conformance/urls.json#url-group-small-secure",
   "testdata/conformance/urls.json#url-readme-config-medium",
@@ -49,6 +51,7 @@ upstream = "Gravatar::get($email, [...])"
 status = "covered"
 core = true
 tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExistsFake",
   "gravatar_test.go::TestOptionsAndWithImmutability",
   "testdata/conformance/urls.json#url-inline-full-override",
   "testdata/conformance/urls.json#url-inline-unknown-key-ignored",
@@ -354,13 +357,15 @@ tests = [
 
 [[ability]]
 id = "laravel.provider"
-upstream = "GravatarServiceProvider"
-status = "covered"
+upstream = "GravatarServiceProvider: mergeConfigFrom, the singleton, vendor:publish, Composer discovery"
+status = "diverged"
+reason = "PHP's provider merges a published config/gravatar.php over the shipped defaults, registers one shared Gravatar instance, publishes the config file with vendor:publish, and is found by Composer's package discovery. Go has no config file to publish or discover: the application lists laravelgravatar.Package in laravel.Options.Packages, settings come from GRAVATAR_* variables and options in code layered over the built-in defaults, and named groups are defined with WithGroup. Each Gravatar value is immutable, so there is no shared instance whose state can leak between requests."
 core = true
 tests = [
   "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExistsFake",
   "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
   "laravelgravatar/laravelgravatar_test.go::TestExistsRedirectDisabledAndDeadline",
+  "laravelgravatar/laravelgravatar_test.go::TestProbeCarriesNothingFromTheApplication",
 ]
 
 [[ability]]

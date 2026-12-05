@@ -90,7 +90,7 @@ Follows [creativeorange/gravatar](https://github.com/brainpink/gravatar) 1.0.26 
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 32 | 16 | 16 | 0 | 404 | 2026-12-05 |
+| full | 32 | 15 | 17 | 0 | 404 | 2026-12-05 |
 
 Every ability is listed in [`parity.toml`](parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
