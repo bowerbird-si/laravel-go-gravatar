@@ -169,14 +169,16 @@ const MaxGroupNameLen = 64
 // through Laravel's dot notation, reaching into a nested array.
 func ValidGroupName(name string) error {
 	if name == "default" || name == "" {
-		return fmt.Errorf("%w %q: the default group's name cannot be reused", ErrInvalidGroupName, name)
+		// The name is not repeated: a template can pass anything as a group
+		// name, and an error ends up in a log.
+		return fmt.Errorf("%w: the default group's name cannot be reused, and a name cannot be empty", ErrInvalidGroupName)
 	}
 	if len(name) > MaxGroupNameLen {
 		return fmt.Errorf("%w: a group name is at most %d characters", ErrInvalidGroupName, MaxGroupNameLen)
 	}
 	for i := range len(name) {
 		if c := name[i]; !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
-			return fmt.Errorf("%w %q: use ASCII letters, digits, hyphens and underscores", ErrInvalidGroupName, name)
+			return fmt.Errorf("%w: use ASCII letters, digits, hyphens and underscores", ErrInvalidGroupName)
 		}
 	}
 	return nil

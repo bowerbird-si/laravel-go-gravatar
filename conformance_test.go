@@ -79,7 +79,7 @@ type fixtureCase struct {
 // portResult is the fixture vocabulary for what a port returns instead of
 // PHP: {"url": ...}, {"error": "invalid-email" | "unknown-group" |
 // "invalid-fallback" | "invalid-rating" | "invalid-size" |
-// "invalid-extension"}, {"exists": {"url": ..., "result": "true" | "false" |
+// "invalid-extension" | "invalid-group-name"}, {"exists": {"url": ..., "result": "true" | "false" |
 // "error"}}, or {"steps": [...]} for a sequence.
 type portResult struct {
 	URL    *string          `json:"url"`
@@ -340,6 +340,8 @@ func errWord(err error) string {
 		return "invalid-size"
 	case errors.Is(err, ErrInvalidExtension):
 		return "invalid-extension"
+	case errors.Is(err, ErrInvalidGroupName):
+		return "invalid-group-name"
 	default:
 		return "error"
 	}

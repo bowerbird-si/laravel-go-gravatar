@@ -13,8 +13,8 @@ url = "https://github.com/brainpink/gravatar"
 # copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
 # There is no [environment] or [regenerate] here: the follower inherits both from the owner.
 [fixtures]
-count = 399
-source = "github.com/bowerbird-si/laravel-rust-gravatar@f32c85d409bfe70064e06a85d1318df73cae1a44:conformance/fixtures"
+count = 404
+source = "github.com/bowerbird-si/laravel-rust-gravatar@161e0d755c1c3e267ec411bd01b1d73de2acd896:conformance/fixtures"
 path = "testdata/conformance"
 [parity]
 level = "full"
@@ -406,6 +406,14 @@ tests = [
 
 [[ability]]
 id = "gravatar.get.group.names"
-upstream = "PHP resolves any array key of config/gravatar.php as a group, one with a space or a dot included"
-status = "planned"
-core = false
+upstream = "PHP finds a group with config('gravatar.' . $name), so a key with a space in it works and a dotted name reaches into a nested key"
+status = "diverged"
+reason = "PHP finds a group with config('gravatar.' . $name), so a key with a space in it works and a dotted name reaches into a nested key. Both ports accept only a plain identifier: 1 to 64 ASCII letters, digits, _ or -, and not default. Go refuses such a name when it is given, with ErrInvalidGroupName, so it never becomes a group to look up."
+core = true
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestGroupNamesAreNotEchoed",
+  "laravelgravatar/laravelgravatar_test.go::TestWithGroupValidation",
+  "testdata/conformance/urls.json#url-group-name-with-space",
+  "testdata/conformance/urls.json#url-group-case-sensitive-name",
+  "testdata/conformance/urls.json#url-group-with-dashes-and-digits",
+]

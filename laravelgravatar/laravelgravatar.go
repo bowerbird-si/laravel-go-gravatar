@@ -139,7 +139,10 @@ func (s service) group(name string) (gravatar.Gravatar, error) {
 	}
 	g, ok := s.groups[name]
 	if !ok {
-		return gravatar.Gravatar{}, fmt.Errorf("%w: %q", gravatar.ErrUnknownGroup, name)
+		// The name is not repeated: a template can pass anything as a group
+		// name, and an error ends up in a log. ErrUnknownGroup is enough for
+		// the application to look the name up itself.
+		return gravatar.Gravatar{}, gravatar.ErrUnknownGroup
 	}
 	return g, nil
 }

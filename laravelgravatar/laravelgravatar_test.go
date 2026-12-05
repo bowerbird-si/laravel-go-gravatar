@@ -53,8 +53,9 @@ func routes() laravel.Routes {
 			name := r.URL.Query().Get("name")
 			g, err := laravelgravatar.Group(r, name)
 			if err != nil {
+				// The error's own text, so a test can check what it repeats.
 				if errors.Is(err, gravatar.ErrUnknownGroup) {
-					return web.Text("unknown-group")
+					return web.Text("unknown-group: " + err.Error())
 				}
 				return web.Fail(err)
 			}
@@ -362,4 +363,48 @@ type quotingClient struct{ url string }
 
 func (q *quotingClient) Do(*http.Request) (*http.Response, error) {
 	return nil, &url.Error{Op: "Head", URL: q.url, Err: errors.New("dial tcp: connection refused")}
+}
+
+// TestGroupNamesAreNotEchoed checks that no error repeats a group name. A
+// template can pass anything as the group name, so a repeated name would put
+// attacker-chosen text, such as a hash of an address, into a log line.
+func TestGroupNamesAreNotEchoed(t *testing.T) {
+	const hash = "72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab"
+	base, err := laravelgravatar.New()
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	for _, name := range []string{hash + " with space", hash + ".nested", "a\x1b[31mred", "<script>", "default", ""} {
+		_, err := base.WithGroup(name, gravatar.Size(10))
+		if !errors.Is(err, gravatar.ErrInvalidGroupName) || !errors.Is(err, gravatar.ErrInvalidOption) {
+			t.Errorf("WithGroup(%q) = %v, want ErrInvalidGroupName", name, err)
+			continue
+		}
+		for _, echo := range []string{hash, "script", "\x1b"} {
+			if strings.Contains(err.Error(), echo) {
+				t.Errorf("the error repeats part of the group name: %q", err.Error())
+			}
+		}
+	}
+	if _, err := base.WithGroup(strings.Repeat("a", gravatar.MaxGroupNameLen+1), gravatar.Size(10)); !errors.Is(err, gravatar.ErrInvalidGroupName) {
+		t.Errorf("a 65-character name = %v, want ErrInvalidGroupName", err)
+	}
+	for _, name := range []string{"small", "thumb-2x", "profile_thumbnail", "A1", hash} {
+		if _, err := base.WithGroup(name, gravatar.Size(10)); err != nil {
+			t.Errorf("WithGroup(%q) = %v, want no error", name, err)
+		}
+	}
+
+	// A name looked up from a request that matches no group: the error says
+	// so without repeating the name, whatever the name holds.
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{base}, Routes: routes()})
+	for _, name := range []string{hash, "<script>" + hash, hash + " with space"} {
+		body := client.Get("/group?name=" + url.QueryEscape(name)).AssertOK().Body
+		if !strings.Contains(body, "unknown-group: gravatar: unknown config group") {
+			t.Errorf("the unknown-group response is %q", body)
+		}
+		if strings.Contains(body, hash) || strings.Contains(body, "script") {
+			t.Errorf("the unknown-group error repeats the group name: %q", body)
+		}
+	}
 }

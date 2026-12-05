@@ -1199,18 +1199,21 @@
     {
       "case": "urls.json#url-group-name-with-space",
       "ability": "gravatar.get.group.names",
-      "reason": "PHP resolves any array key of config/gravatar.php as a group, one with a space included. A group name here is 1 to 64 ASCII letters, digits, `_` or `-`, and not `default`, so the group can't be defined and the name is `Error::InvalidGroupName` where it is added The Go port records its own answer.",
+      "reason": "PHP finds a group with config('gravatar.' . $name), so a key with a space in it works. Both ports accept only a plain identifier for a group name, so the configuration can't be written: adding the group is Error::InvalidGroupName in Rust and ErrInvalidGroupName in Go.",
       "php": "builds the URL with s=30&d=mp&r=g",
-      "rust": {
+      "port": {
         "error": "invalid-group-name"
       }
     },
     {
       "case": "urls.json#url-group-dotted-name",
       "ability": "gravatar.get.group.names",
-      "reason": "PHP looks a group up with config('gravatar.' . $name), so a dotted name reaches a nested key. A group name here is a single name of ASCII letters, digits, `_` or `-`, so this group can't be defined The Go port records its own answer.",
-      "php": "builds the URL with s=40&d=mp&r=g",
+      "reason": "PHP finds a group with config('gravatar.' . $name), so a dotted name reaches a nested key. Both ports refuse a dot in a group name, at different points: the Rust harness can define the outer group `profile`, so looking `profile.thumbnail` up is Error::UnknownGroup; Go refuses the name while it reads the configuration, with ErrInvalidGroupName.",
+      "php": "builds the URL of the nested key with s=40&d=mp&r=g",
       "rust": {
+        "error": "unknown-group"
+      },
+      "go": {
         "error": "invalid-group-name"
       }
     },
@@ -1221,6 +1224,24 @@
       "php": "serves the configured fallback (d=mp)",
       "port": {
         "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-group-literal-dotted-key",
+      "ability": "gravatar.get.group.names",
+      "reason": "A key with a dot in its own name is unreachable in PHP: config('gravatar.literal.dot') looks for a nested key and get() throws a TypeError. Here such a configuration can't be written at all, since a group name can't contain a dot: adding the group is Error::InvalidGroupName.",
+      "php": "throws TypeError at lookup",
+      "rust": {
+        "error": "invalid-group-name"
+      }
+    },
+    {
+      "case": "emails.json#email-php-accepts-quoted-after-dot",
+      "ability": "gravatar.email.validate",
+      "reason": "egulias accepts a quoted string that follows a dot in an otherwise unquoted local part. The email rule of Laravel for Rust rejects it.",
+      "php": "accepts the address",
+      "rust": {
+        "error": "invalid-email"
       }
     }
   ]

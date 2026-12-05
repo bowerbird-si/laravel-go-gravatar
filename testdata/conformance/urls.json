@@ -1497,6 +1497,25 @@
                 "php_type": "string",
                 "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=40&d=mp&r=g"
             }
+        },
+        {
+            "id": "url-group-literal-dotted-key",
+            "description": "A key with a dot in its name is not reachable: config('gravatar.literal.dot') looks for a nested key, so PHP throws TypeError.",
+            "input": {
+                "op": "get",
+                "email": "a@example.com",
+                "config": {
+                    "literal.dot": {
+                        "size": 50
+                    }
+                },
+                "group": "literal.dot"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "TypeError",
+                "error_message": "array_replace_recursive(): Argument #2 must be of type array, null given"
+            }
         }
     ]
 }

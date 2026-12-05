@@ -3293,6 +3293,45 @@
                 "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
                 "error_message": "Please specify a valid email address"
             }
+        },
+        {
+            "id": "email-invalid-quoted-after-atom",
+            "description": "A quoted string glued to an unquoted atom is invalid.",
+            "input": {
+                "op": "get",
+                "email": "ab\"cd\"@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-invalid-quoted-in-dot-atom",
+            "description": "A quoted string glued to a dotted atom is invalid.",
+            "input": {
+                "op": "get",
+                "email": "a.b\"c\"@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-php-accepts-quoted-after-dot",
+            "description": "A quoted string that follows a dot is valid for egulias.",
+            "input": {
+                "op": "get",
+                "email": "ab.\"cd\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/2b78b95865e99f8861d16d617cb4706f1e5b9d3983aa88c847fd3bb1649a839b.jpg?s=80&d=mp&r=g"
+            }
         }
     ]
 }

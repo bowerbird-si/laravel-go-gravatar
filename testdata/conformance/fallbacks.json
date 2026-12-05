@@ -611,6 +611,23 @@
                 "php_type": "string",
                 "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
             }
+        },
+        {
+            "id": "fallback-fluent-beats-inline",
+            "description": "fallback() runs before get() reads its array, and the stored fallback wins: the inline fallback is ignored.",
+            "input": {
+                "op": "fallback_get",
+                "email": "a@example.com",
+                "fallback": "retro",
+                "inline": {
+                    "fallback": "blank"
+                }
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=retro&r=g"
+            }
         }
     ]
 }
