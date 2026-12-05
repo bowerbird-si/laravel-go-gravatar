@@ -1229,9 +1229,9 @@
     {
       "case": "urls.json#url-group-literal-dotted-key",
       "ability": "gravatar.get.group.names",
-      "reason": "A key with a dot in its own name is unreachable in PHP: config('gravatar.literal.dot') looks for a nested key and get() throws a TypeError. Here such a configuration can't be written at all, since a group name can't contain a dot: adding the group is Error::InvalidGroupName.",
+      "reason": "A key with a dot in its own name is unreachable in PHP: config('gravatar.literal.dot') looks for a nested key and get() throws a TypeError. In both ports such a configuration can't be written, since a group name can't contain a dot: adding the group is Error::InvalidGroupName in Rust and ErrInvalidGroupName in Go.",
       "php": "throws TypeError at lookup",
-      "rust": {
+      "port": {
         "error": "invalid-group-name"
       }
     },

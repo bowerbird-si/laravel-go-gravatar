@@ -196,32 +196,28 @@ func TestConformance(t *testing.T) {
 		c := set.cases[ref]
 		d, listed := set.diffs[ref]
 		t.Run(ref, func(t *testing.T) {
-			exp, ok := portExpectation(t, ref, d, listed)
-			if !ok {
-				return // the failure was reported
-			}
-			replay(t, c, exp, listed)
+			// A listed case must give the recorded port result. A case that
+			// is not listed, or that records only the Rust port's result,
+			// must give PHP's result.
+			exp, portDiffers := portExpectation(t, ref, d)
+			replay(t, c, exp, listed && portDiffers)
 		})
 	}
 }
 
 // portExpectation resolves what this port must return for a listed case: the
-// `go` value when there is one, else the shared `port` value. A listed case
-// with neither records only the Rust port's result, which is not enough to
-// check this port; that is reported and ok is false. An unlisted case has no
-// port expectation: it must match PHP.
-func portExpectation(t *testing.T, ref string, d difference, listed bool) (portResult, bool) {
+// `go` value when there is one, else the shared `port` value. It returns ok
+// false when there is neither, because an entry that records only the Rust
+// port's result means the other port matches PHP, so the case is checked
+// against PHP's own result instead.
+func portExpectation(t *testing.T, ref string, d difference) (portResult, bool) {
 	t.Helper()
-	if !listed {
-		return portResult{}, true
-	}
 	raw := d.Go
 	if len(raw) == 0 {
 		raw = d.Port
 	}
 	if len(raw) == 0 {
-		t.Fatalf("differences.json %q records only the Rust port's result (%s); add a `go` value for this port", ref, string(d.Rust))
-		return portResult{}, false
+		return portResult{}, false // only the Rust port differs: this port must match PHP
 	}
 	var p portResult
 	if err := json.Unmarshal(raw, &p); err != nil {
