@@ -37,7 +37,7 @@ upstream = "Gravatar::get($email, 'group')"
 status = "covered"
 core = true
 tests = [
-  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExistsFake",
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
   "testdata/conformance/urls.json#url-group-unknown-empty-string",
   "gravatar_test.go::TestOptionsAndWithImmutability",
   "testdata/conformance/urls.json#url-group-small-secure",
@@ -51,7 +51,7 @@ upstream = "Gravatar::get($email, [...])"
 status = "covered"
 core = true
 tests = [
-  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExistsFake",
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
   "gravatar_test.go::TestOptionsAndWithImmutability",
   "testdata/conformance/urls.json#url-inline-full-override",
   "testdata/conformance/urls.json#url-inline-unknown-key-ignored",
@@ -198,7 +198,7 @@ status = "diverged"
 reason = "There is no static facade in Go. From, Group, URL and Exists take the request's context and reach the application's configured Gravatar, which a facade's global state cannot scope to a request."
 core = false
 tests = [
-  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExistsFake",
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
   "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
 ]
 
@@ -345,14 +345,12 @@ tests = [
 [[ability]]
 id = "gravatar.config.bool-truthiness"
 upstream = "PHP enables secure and forceDefault only for the literal true: 1 and 'true' are ignored"
-status = "covered"
+status = "diverged"
+reason = "PHP reads these two settings from a config array, where only the boolean true turns them on and 1 or 'true' silently leaves them off. Go has no such coercion to get right or wrong: Secure and ForceDefault take a bool, so a wrong type cannot reach the URL builder. Under GRAVATAR_SECURE and GRAVATAR_FORCE_DEFAULT the environment parser does accept 1, 0, true, false, yes, no, on and off, and fails startup for anything else."
 core = false
 tests = [
-  "gravatar_test.go::TestOptionsAndWithImmutability",
-  "testdata/conformance/urls.json#url-secure-non-bool-int",
-  "testdata/conformance/urls.json#url-secure-string-true",
-  "testdata/conformance/urls.json#url-force-default-string-one",
-  "testdata/conformance/urls.json#url-force-default-non-bool-int",
+  "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
+  "laravelgravatar/laravelgravatar_test.go::TestInvalidEnvFailsStartupWithoutLeakingValues",
 ]
 
 [[ability]]
@@ -362,7 +360,7 @@ status = "diverged"
 reason = "PHP's provider merges a published config/gravatar.php over the shipped defaults, registers one shared Gravatar instance, publishes the config file with vendor:publish, and is found by Composer's package discovery. Go has no config file to publish or discover: the application lists laravelgravatar.Package in laravel.Options.Packages, settings come from GRAVATAR_* variables and options in code layered over the built-in defaults, and named groups are defined with WithGroup. Each Gravatar value is immutable, so there is no shared instance whose state can leak between requests."
 core = true
 tests = [
-  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExistsFake",
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
   "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
   "laravelgravatar/laravelgravatar_test.go::TestExistsRedirectDisabledAndDeadline",
   "laravelgravatar/laravelgravatar_test.go::TestProbeCarriesNothingFromTheApplication",
@@ -418,6 +416,7 @@ core = true
 tests = [
   "laravelgravatar/laravelgravatar_test.go::TestGroupNamesAreNotEchoed",
   "laravelgravatar/laravelgravatar_test.go::TestWithGroupValidation",
+  "laravelgravatar/laravelgravatar_test.go::TestGroupLookup",
   "testdata/conformance/urls.json#url-group-name-with-space",
   "testdata/conformance/urls.json#url-group-case-sensitive-name",
   "testdata/conformance/urls.json#url-group-with-dashes-and-digits",

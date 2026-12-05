@@ -90,7 +90,7 @@ Follows [creativeorange/gravatar](https://github.com/brainpink/gravatar) 1.0.26 
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 32 | 15 | 17 | 0 | 404 | 2026-12-05 |
+| full | 32 | 14 | 18 | 0 | 404 | 2026-12-05 |
 
 Every ability is listed in [`parity.toml`](parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
@@ -235,7 +235,7 @@ the app at startup with `ErrInvalidOption`.
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-25 tests · 404 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+28 tests · 404 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

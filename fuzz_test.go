@@ -119,6 +119,8 @@ func FuzzBaseURL(f *testing.F) {
 		"https://example.com/a%2Fb/", "HTTPS://EXAMPLE.COM/AVATAR/", "https://[::1]/avatar/",
 		"https://example.com/?", "https://example.com/a.jpg#", "//example.com/a/", "https:///a/",
 		"https://example.com/ünïcödé/", "https://example.com/" + strings.Repeat("a", 3000),
+		"https://example.com/a%2F", "https://example.com/avatar%2F", "https://example.com/%2F/",
+		"https://example.com/#", "https://[127.0.0.1]/", "https://0x7f.1/", "https://0177.0.0.1/", "https://127.1/",
 	} {
 		f.Add(seed)
 	}
@@ -137,14 +139,24 @@ func FuzzBaseURL(f *testing.F) {
 		if u.User != nil || u.Host == "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
 			t.Fatalf("accepted a base URL with user information, a query or a fragment: %q", raw)
 		}
-		// The digest is appended to the path, as a path segment.
-		full := buildURL(config{baseURL: base}, strings.Repeat("a", 64))
+		// The digest is appended to the path as a path segment of its own, on
+		// the wire: the escaped path ends with "/" and the digest, so no
+		// percent-escape can have glued them into one segment.
+		const digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+		full := buildURL(config{baseURL: base}, digest)
 		fu, ferr := url.Parse(full)
 		if ferr != nil || fu.Host != u.Host || fu.Scheme != u.Scheme {
 			t.Fatalf("a URL built on base %q changes host or scheme: %q", raw, full)
 		}
-		if !strings.HasSuffix(fu.Path, "/"+strings.Repeat("a", 64)) {
-			t.Fatalf("the digest is not a path segment under base %q: %q", raw, fu.Path)
+		if !strings.HasSuffix(fu.EscapedPath(), "/"+digest) {
+			t.Fatalf("the digest is not a path segment of its own under base %q: %q", raw, fu.EscapedPath())
+		}
+		// The base is a plain prefix as written: the input held no escape and
+		// no fragment. Characters such as "!" are escaped on the way out by
+		// the URL library, as for any URL, so it is the input that is
+		// checked, not the output.
+		if strings.Contains(raw, "%") || strings.Contains(raw, "#") {
+			t.Fatalf("base URL %q holds an escape or a fragment and was accepted", raw)
 		}
 	})
 }

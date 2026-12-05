@@ -83,9 +83,14 @@ func Secure(on bool) Option {
 }
 
 // BaseURL sets a custom absolute http or https avatar base URL, for example a
-// mirror or local test server. A trailing "/" is added if missing. BaseURL
-// rejects userinfo, opaque forms, query strings, fragments, and invalid hosts
-// or ports. Treat BaseURL as trusted application configuration.
+// mirror or local test server. A trailing "/" is added if missing.
+//
+// The path is a prefix written out in full: it may contain no percent-escape,
+// so write the characters rather than encoding them. BaseURL also rejects
+// userinfo, opaque forms, query strings and fragments, and invalid hosts or
+// ports. It accepts an internal address, such as a loopback or intranet one:
+// it chooses where the existence probe goes, so treat it as trusted
+// application configuration and never set it from a request.
 func BaseURL(u string) Option {
 	return Option{apply: func(cfg *config) error {
 		normalized, err := validateBaseURL(u)
@@ -274,6 +279,13 @@ func validateBaseURL(raw string) (string, error) {
 	if raw == "" || hasForbiddenURLChars(raw) {
 		return "", fmt.Errorf("%w: empty or contains invalid characters", ErrInvalidBaseURL)
 	}
+	// ASCII only, as for a fallback URL: a character outside it would be
+	// percent-encoded on the way out, and the path may hold no escape.
+	for i := range len(raw) {
+		if raw[i] > unicode.MaxASCII {
+			return "", fmt.Errorf("%w: must be ASCII; percent-encoding is not allowed in it", ErrInvalidBaseURL)
+		}
+	}
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return "", fmt.Errorf("%w: malformed URL", ErrInvalidBaseURL)
@@ -282,21 +294,28 @@ func validateBaseURL(raw string) (string, error) {
 	if lowerScheme != "http" && lowerScheme != "https" {
 		return "", fmt.Errorf("%w: base URL scheme must be http or https", ErrInvalidBaseURL)
 	}
-	if parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+	if parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || strings.Contains(raw, "#") {
 		return "", fmt.Errorf("%w: base URL must not contain userinfo, query, fragment, or opaque form", ErrInvalidBaseURL)
 	}
 	if err := validateHostPort(parsed, ErrInvalidBaseURL); err != nil {
 		return "", err
+	}
+	// The path is a prefix written out in full, so it may hold no
+	// percent-escape. This is checked on the input as written: url.Parse has
+	// already decoded "a%2F" into Path by now, and an escaped slash would
+	// otherwise put the hash in the same path segment on the wire,
+	// "/a%2F<hash>", so the mirror would see another path than the one
+	// configured, or the escape would be quietly rewritten.
+	if strings.Contains(raw, "%") {
+		return "", fmt.Errorf("%w: percent-encode nothing in the path; write the characters", ErrInvalidBaseURL)
 	}
 	parsed.Scheme = lowerScheme
 	if parsed.Path == "" {
 		parsed.Path = "/"
 	} else if !strings.HasSuffix(parsed.Path, "/") {
 		parsed.Path += "/"
-		if parsed.RawPath != "" && !strings.HasSuffix(parsed.RawPath, "/") {
-			parsed.RawPath += "/"
-		}
 	}
+	parsed.RawPath = "" // the path is plain, so it needs no separate escaped form
 	return parsed.String(), nil
 }
 

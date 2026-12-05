@@ -236,15 +236,48 @@ func TestInvalidEnvFailsStartupWithoutLeakingValues(t *testing.T) {
 	}
 }
 
+// TestWithGroupValidation checks registration: which names can define a
+// group, and which options a group may hold.
 func TestWithGroupValidation(t *testing.T) {
 	var base laravelgravatar.Package
-	for _, name := range []string{"", "default"} {
-		if _, err := base.WithGroup(name, gravatar.Size(50)); !errors.Is(err, gravatar.ErrInvalidOption) {
-			t.Fatalf("WithGroup(%q): err = %v, want ErrInvalidOption", name, err)
+	for _, name := range []string{"", "default", "small secure", "profile.thumbnail", "a\x1b", "<x>"} {
+		if _, err := base.WithGroup(name, gravatar.Size(50)); !errors.Is(err, gravatar.ErrInvalidGroupName) {
+			t.Errorf("WithGroup(%q): err = %v, want ErrInvalidGroupName", name, err)
 		}
 	}
-	if _, err := base.WithGroup("bad", gravatar.Size(99999)); !errors.Is(err, gravatar.ErrInvalidOption) {
-		t.Fatalf("WithGroup(bad option): err = %v, want ErrInvalidOption", err)
+	if _, err := base.WithGroup("bad", gravatar.Size(99999)); !errors.Is(err, gravatar.ErrInvalidSize) {
+		t.Errorf("WithGroup(bad option): err = %v, want ErrInvalidSize", err)
+	}
+	for _, name := range []string{"small", "thumb-2x", "profile_thumbnail", "A1"} {
+		if _, err := base.WithGroup(name, gravatar.Size(50)); err != nil {
+			t.Errorf("WithGroup(%q): %v, want no error", name, err)
+		}
+	}
+}
+
+// TestGroupLookup checks lookup through a real application, which is a
+// different operation from registration: a name that could never be
+// registered is simply not a group when looked up.
+func TestGroupLookup(t *testing.T) {
+	base, err := laravelgravatar.New(gravatar.Size(120))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	base, err = base.WithGroup("Small", gravatar.Size(30))
+	if err != nil {
+		t.Fatalf("WithGroup: %v", err)
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{base}, Routes: routes()})
+
+	// "default" names the default group; names are case-sensitive.
+	client.Get("/group?name=default").AssertOK().AssertSee("s=120&d=mp&r=g")
+	client.Get("/group?name=Small").AssertOK().AssertSee("s=30&d=mp&r=g")
+	client.Get("/group?name=small").AssertOK().AssertSee("unknown-group")
+
+	// An empty name is not a group: PHP throws for it. A name that cannot be
+	// registered, one with a space or a dot, is not one either.
+	for _, name := range []string{"", "small secure", "profile.thumbnail", " Small"} {
+		client.Get("/group?name=" + url.QueryEscape(name)).AssertOK().AssertSee("unknown-group")
 	}
 }
 

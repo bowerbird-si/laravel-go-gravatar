@@ -29,6 +29,18 @@ func TestOptionErrorSentinels(t *testing.T) {
 		{Fallback("https://user:pass@example.com/a.jpg"), ErrInvalidFallback},
 		{BaseURL("ftp://example.com/avatar/"), ErrInvalidBaseURL},
 		{BaseURL("https://example.com/avatar/?a=1"), ErrInvalidBaseURL},
+		// A percent-escape in the path would put the hash in the same path
+		// segment on the wire, or be quietly rewritten.
+		{BaseURL("https://example.com/a%2F"), ErrInvalidBaseURL},
+		{BaseURL("https://example.com/avatar%2F"), ErrInvalidBaseURL},
+		{BaseURL("https://example.com/a%20b"), ErrInvalidBaseURL},
+		{BaseURL("https://example.com/avatar/#"), ErrInvalidBaseURL},
+		// Host syntax: a bracketed IPv4, a hexadecimal and an octal address are
+		// not names and not IPv6 literals.
+		{BaseURL("https://[127.0.0.1]/avatar/"), ErrInvalidBaseURL},
+		{BaseURL("https://0x7f.1/avatar/"), ErrInvalidBaseURL},
+		{BaseURL("https://0177.0.0.1/avatar/"), ErrInvalidBaseURL},
+		{BaseURL("https://127.1/avatar/"), ErrInvalidBaseURL},
 	}
 	for _, tc := range cases {
 		_, err := New(tc.opt)
