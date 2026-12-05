@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"html/template"
 	"maps"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,7 +27,6 @@ import (
 	"github.com/bowerbird-si/laravel-go-gravatar"
 	"go.laravel.com"
 	"go.laravel.com/config"
-	"go.laravel.com/httpclient"
 )
 
 // Package installs Gravatar defaults, named configuration groups, and the
@@ -97,8 +95,12 @@ func (p Package) Register(app *laravel.Registrar) error {
 		return err
 	}
 
-	baseOpts := make([]gravatar.Option, 0, 1+len(envOpts)+len(p.defaultOpts))
-	baseOpts = append(baseOpts, gravatar.HTTPClient(laravelDoer{}))
+	// The probe is isolated: it does not go through the application's HTTP
+	// client, whose global headers, query parameters and hooks are the
+	// application's own and must not reach Gravatar. An application that
+	// needs to route the probe, through a proxy or a test fake, passes
+	// gravatar.HTTPClient to New.
+	baseOpts := make([]gravatar.Option, 0, len(envOpts)+len(p.defaultOpts))
 	baseOpts = append(baseOpts, envOpts...)
 	baseOpts = append(baseOpts, p.defaultOpts...)
 
@@ -202,45 +204,6 @@ func Exists(ctx context.Context, email string, opts ...gravatar.Option) (bool, e
 		return false, err
 	}
 	return g.Exists(ctx, email)
-}
-
-type laravelDoer struct{}
-
-func (laravelDoer) Do(req *http.Request) (*http.Response, error) {
-	// The application's HTTP client carries its settings: a global
-	// Authorization header, query parameters, base URL, parameters and
-	// BeforeSending hooks. None of them may reach Gravatar, so a hook that
-	// runs last resets the request to exactly the probe this package built.
-	want := *req.URL
-	wantHeader := req.Header.Clone()
-	client := httpclient.UserAgent(req.Header.Get("User-Agent")).
-		CheckRedirect(func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}).
-		RetryWhen(func(error, int) bool {
-			return false
-		}).
-		BeforeSending(func(sent *http.Request) error {
-			*sent.URL = want
-			sent.Header = wantHeader.Clone()
-			sent.Host = ""
-			return nil
-		})
-
-	resp, err := client.Stream(req.Context(), req.Method, req.URL.String())
-	if err != nil {
-		var statusErr *httpclient.StatusError
-		if errors.As(err, &statusErr) && statusErr.Response != nil {
-			return &http.Response{
-				StatusCode: statusErr.Response.Status,
-				Header:     statusErr.Response.Header,
-				Body:       http.NoBody,
-				Request:    req,
-			}, nil
-		}
-		return nil, err
-	}
-	return resp, nil
 }
 
 func optionsFromEnv(env *config.Env) ([]gravatar.Option, error) {

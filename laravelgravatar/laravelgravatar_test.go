@@ -1,12 +1,14 @@
 package laravelgravatar_test
 
 import (
-	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
@@ -17,7 +19,6 @@ import (
 	"go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/httpclient"
-	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -112,8 +113,23 @@ func views() fstest.MapFS {
 	}
 }
 
-func TestLaravelRouteViewGroupsAndExistsFake(t *testing.T) {
-	pkg, err := laravelgravatar.New(gravatar.Size(120), gravatar.Secure(true))
+// scriptedDoer answers each request with the next status it was given and
+// records the requests. It is the seam an application uses to test Exists
+// without the network: gravatar.HTTPClient(scriptedDoer).
+type scriptedDoer struct {
+	statuses []int
+	sent     []*http.Request
+}
+
+func (d *scriptedDoer) Do(req *http.Request) (*http.Response, error) {
+	d.sent = append(d.sent, req)
+	status := d.statuses[min(len(d.sent)-1, len(d.statuses)-1)]
+	return &http.Response{StatusCode: status, Status: http.StatusText(status), Header: make(http.Header), Body: http.NoBody, Request: req}, nil
+}
+
+func TestLaravelRouteViewGroupsAndExists(t *testing.T) {
+	probe := &scriptedDoer{statuses: []int{http.StatusOK, http.StatusNotFound}}
+	pkg, err := laravelgravatar.New(gravatar.Size(120), gravatar.Secure(true), gravatar.HTTPClient(probe))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -130,11 +146,6 @@ func TestLaravelRouteViewGroupsAndExistsFake(t *testing.T) {
 		}),
 	)
 
-	fake := httpclienttest.New(client).
-		PreventStrayRequests().
-		Respond("https://secure.gravatar.com/avatar/"+sampleSHA256+"*", httpclienttest.Status(http.StatusOK)).
-		Respond("https://secure.gravatar.com/avatar/*", httpclienttest.Status(http.StatusNotFound))
-
 	// New options beat env; the group inherits everything it does not override.
 	wantDefault := "https://secure.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=120&amp;d=mp&amp;r=pg"
 	wantSmall := "https://secure.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=40&amp;d=identicon&amp;r=pg"
@@ -149,15 +160,20 @@ func TestLaravelRouteViewGroupsAndExistsFake(t *testing.T) {
 		"https://secure.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=120&d=mp&r=pg")
 	client.Get("/group?name=nonexistent").AssertOK().AssertSee("unknown-group")
 
-	// Exists sends HEAD with d=404 and without forcedefault, through the app's httpclient.
+	// Exists sends HEAD with d=404 and without forcedefault, through the
+	// client the application supplied.
 	client.Get("/exists?email=" + sampleEmail).AssertOK().AssertSee("yes")
 	client.Get("/exists?email=missing@example.com").AssertOK().AssertSee("no")
 
-	fake.AssertSent(func(req *httpclienttest.Request) bool {
-		return req.Method == http.MethodHead &&
-			req.URL == "https://secure.gravatar.com/avatar/"+sampleSHA256+".jpg?s=120&d=404&r=pg" &&
-			req.Header.Get("User-Agent") == "laravel-go-gravatar"
-	})
+	if len(probe.sent) != 2 {
+		t.Fatalf("Exists sent %d requests, want 2", len(probe.sent))
+	}
+	req := probe.sent[0]
+	if req.Method != http.MethodHead ||
+		req.URL.String() != "https://secure.gravatar.com/avatar/"+sampleSHA256+".jpg?s=120&d=404&r=pg" ||
+		req.Header.Get("User-Agent") != "laravel-go-gravatar" {
+		t.Errorf("the probe is %s %s with User-Agent %q", req.Method, req.URL, req.Header.Get("User-Agent"))
+	}
 }
 
 func TestEnvConfiguration(t *testing.T) {
@@ -276,16 +292,31 @@ func TestExistsRedirectDisabledAndDeadline(t *testing.T) {
 }
 
 // TestProbeCarriesNothingFromTheApplication checks that an existence probe
-// sends only what this package built. The application's HTTP client can hold a
-// global Authorization header, query parameters and request hooks for its own
-// API calls; none of them may reach Gravatar.
+// sends only what this package built, whatever the application configured on
+// its HTTP client: a global Authorization header, query parameters, request
+// and response hooks, a retry policy, a redirect policy. The probe is
+// isolated from all of it, so a loopback server sees the exact HEAD.
 func TestProbeCarriesNothingFromTheApplication(t *testing.T) {
 	const secret = "application-secret-token"
-	pkg, err := laravelgravatar.New(gravatar.Secure(true))
+	type seen struct{ method, auth, query, body string }
+	var (
+		mu  sync.Mutex
+		got []seen
+	)
+	loop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		got = append(got, seen{r.Method, r.Header.Get("Authorization"), r.URL.RawQuery, string(b)})
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer loop.Close()
+
+	// The base must come after Secure: Secure selects a host of its own.
+	pkg, err := laravelgravatar.New(gravatar.Secure(false), gravatar.BaseURL(loop.URL+"/avatar"))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	hookRan := false
 	client := laraveltest.New(t,
 		laravel.Options{
 			Packages: []laravel.Package{pkg},
@@ -295,73 +326,75 @@ func TestProbeCarriesNothingFromTheApplication(t *testing.T) {
 					Header("Authorization", "Bearer "+secret).
 					Query(url.Values{"api_key": {secret}}).
 					BeforeSending(func(req *http.Request) error {
-						hookRan = true
+						// Everything a hostile or careless application hook could do.
+						req.Method = http.MethodPost
+						req.Body = io.NopCloser(strings.NewReader("application-body"))
+						req.ContentLength = int64(len("application-body"))
 						req.Header.Set("X-Application-Hook", "ran")
 						return nil
-					})
+					}).
+					AfterResponse(func(res *httpclient.Response) {
+						res.Status = http.StatusFound // a response hook rewrites the status
+					}).
+					Retry(5).
+					CheckRedirect(func(*http.Request, []*http.Request) error { return nil })
 			},
 		},
 	)
-	fake := httpclienttest.New(client).
-		PreventStrayRequests().
-		Respond("https://secure.gravatar.com/avatar/*", httpclienttest.Status(http.StatusOK))
 
 	client.Get("/exists?email=" + sampleEmail).AssertOK().AssertSee("yes")
 
-	sent := fake.Sent()
-	if len(sent) != 1 {
-		t.Fatalf("the probe sent %d requests, want 1", len(sent))
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 1 {
+		t.Fatalf("the server saw %d requests, want exactly 1", len(got))
 	}
-	probe := sent[0]
-	if probe.URL != "https://secure.gravatar.com/avatar/"+sampleSHA256+".jpg?s=80&d=404&r=g" {
-		t.Errorf("probe URL = %q; it carries the application's query or base URL", probe.URL)
+	r := got[0]
+	// The probe is exactly what the package built: a HEAD with its own query
+	// (d=404, no forcedefault), and nothing of the application's.
+	if r.method != http.MethodHead || r.auth != "" || r.body != "" || r.query != "s=80&d=404&r=g" {
+		t.Errorf("the probe reached the server as %+v; it must be HEAD with query s=80&d=404&r=g and nothing else", r)
 	}
-	for name, values := range probe.Header {
-		if strings.EqualFold(name, "User-Agent") || name == "Content-Length" {
-			continue
-		}
-		t.Errorf("probe sent header %s: %q; the application's credentials reached Gravatar", name, values)
-	}
-	if !hookRan {
-		t.Log("note: the application's hook did not run; nothing to strip")
+	if strings.Contains(r.query, "api_key") || strings.Contains(r.query, secret) {
+		t.Errorf("the probe carries the application's query: %q", r.query)
 	}
 }
 
 // TestRequestErrorsCarryNoDigest checks that a failed probe never returns the
 // request URL, and so never the hash of the address, whatever client sent it.
 func TestRequestErrorsCarryNoDigest(t *testing.T) {
-	pkg, err := laravelgravatar.New(gravatar.Secure(true))
+	// A client whose error quotes the whole URL, as a transport's does.
+	probe := &leakyDoer{url: "https://secure.gravatar.com/avatar/" + sampleSHA256 + ".jpg"}
+	pkg, err := laravelgravatar.New(gravatar.Secure(true), gravatar.HTTPClient(probe))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	client := laraveltest.New(t, laravel.Options{
-		Packages: []laravel.Package{pkg},
-		Routes:   routes(),
-	})
-	httpclienttest.New(client).
-		PreventStrayRequests().
-		Respond("*", httpclienttest.FailedConnection())
-	client.Get("/exists?email=" + sampleEmail).AssertOK().AssertSee("request-failed")
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{pkg}, Routes: routes()})
+	body := client.Get("/exists?email=" + sampleEmail).AssertOK().Body
+	if !strings.Contains(body, "request-failed") {
+		t.Errorf("the response is %q, want request-failed", body)
+	}
+	if strings.Contains(body, sampleSHA256) {
+		t.Errorf("the response carries the digest: %q", body)
+	}
 
-	// A client of the application's own whose error quotes the whole URL.
-	quoting := &quotingClient{url: "https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg"}
-	core, err := gravatar.New(gravatar.HTTPClient(quoting))
-	if err != nil {
-		t.Fatalf("New: %v", err)
+	// And the same through the core value, in every formatting.
+	g := laravelgravatar.From(client.Context())
+	_, err = g.Exists(client.Context(), sampleEmail)
+	if err == nil {
+		t.Fatal("Exists with a failing client returned no error")
 	}
-	_, err = core.Exists(context.Background(), sampleEmail)
-	if !errors.Is(err, gravatar.ErrRequestFailed) {
-		t.Errorf("Exists with a failing client = %v, want ErrRequestFailed", err)
-	}
-	if err != nil && strings.Contains(err.Error(), sampleSHA256) {
-		t.Errorf("the error carries the digest: %v", err)
+	for _, formatted := range []string{err.Error(), fmt.Sprintf("%v", err), fmt.Sprintf("%+v", err)} {
+		if strings.Contains(formatted, sampleSHA256) {
+			t.Errorf("the error carries the digest: %q", formatted)
+		}
 	}
 }
 
-// quotingClient fails every request with an error that quotes the request URL.
-type quotingClient struct{ url string }
+// leakyDoer fails every request with an error that quotes the request URL.
+type leakyDoer struct{ url string }
 
-func (q *quotingClient) Do(*http.Request) (*http.Response, error) {
+func (q *leakyDoer) Do(*http.Request) (*http.Response, error) {
 	return nil, &url.Error{Op: "Head", URL: q.url, Err: errors.New("dial tcp: connection refused")}
 }
 
