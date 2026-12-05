@@ -50,7 +50,7 @@
     {
       "case": "urls.json#url-extension-zero-string",
       "ability": "gravatar.config.force-extension.strict",
-      "reason": "PHP treats the string `\"0\"` as falsy and leaves the extension out. An extension is one of five image formats here, so `\"0\"` is rejected.",
+      "reason": "PHP treats the string `\"0\"` as falsy and leaves the extension out. `GRAVATAR_FORCE_EXTENSION=0` does the same; in the typed API `Extension::parse(\"0\")` is a rejection, since it is no image format.",
       "php": "builds <hash>?s=80&d=mp&r=g",
       "port": {
         "error": "invalid-extension"
@@ -95,7 +95,7 @@
     {
       "case": "urls.json#url-fallback-config-zero-string",
       "ability": "gravatar.config.fallback.unvalidated",
-      "reason": "PHP treats the string `\"0\"` as falsy and leaves the fallback out. It is neither a keyword nor a URL, so it is rejected here.",
+      "reason": "PHP treats the string `\"0\"` as falsy and leaves the fallback out. `GRAVATAR_FALLBACK=0` does the same; in the typed API `Fallback::parse(\"0\")` is a rejection, since it is neither a keyword nor a URL.",
       "php": "builds <hash>.jpg?s=80&r=g",
       "port": {
         "error": "invalid-fallback"
@@ -203,7 +203,7 @@
     {
       "case": "urls.json#url-size-true-overall-falsy",
       "ability": "gravatar.config.force-extension.strict",
-      "reason": "PHP leaves every falsy parameter out and ends the URL with a bare `?`; the string `\"0\"` is falsy to PHP. Here `\"0\"` isn't an image extension, and the query string is left out when it is empty.",
+      "reason": "PHP leaves every falsy parameter out and ends the URL with a bare `?`; the string `\"0\"` is falsy to PHP. The environment variables treat `0` the same way, the typed parsers reject `\"0\"`, and the query string is left out when it is empty.",
       "php": "builds <hash>?",
       "port": {
         "error": "invalid-extension"
@@ -1129,6 +1129,69 @@
       "ability": "gravatar.email.validate",
       "reason": "Egulias accepts the middle dot as a dot in the domain and Laravel for Rust's rule maps it with IDNA; the Go port rejects it.",
       "php": "accepts the address",
+      "go": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "exists.json#exists-200-ok",
+      "ability": "gravatar.exists.status-match",
+      "reason": "PHP returns the strpos() offset, 9, for a 200 status line; here 200 is `true`.",
+      "php": "answers truthy for the first status line",
+      "port": {
+        "exists": {
+          "url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+          "result": "true"
+        }
+      }
+    },
+    {
+      "case": "exists.json#exists-404-not-found",
+      "ability": "gravatar.exists.status-match",
+      "reason": "PHP returns `false` for a 404 status line, as it does for a failed request and for every other status; here 404 is `false` and nothing else is.",
+      "php": "answers false for the first status line",
+      "port": {
+        "exists": {
+          "url": "https://www.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=80&d=404&r=g",
+          "result": "false"
+        }
+      }
+    },
+    {
+      "case": "exists.json#exists-secure-config-preserved",
+      "ability": "gravatar.exists.status-match",
+      "reason": "The probe keeps the configured size, rating, extension and host and sends `d=404`, as in PHP. PHP returns the strpos() offset for a 200; here 200 is `true`.",
+      "php": "answers truthy for the first status line",
+      "port": {
+        "exists": {
+          "url": "https://secure.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.png?s=128&d=404&r=pg",
+          "result": "true"
+        }
+      }
+    },
+    {
+      "case": "fallbacks.json#fallback-config-initials-passthrough",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "Laravel for Rust passes a keyword of lowercase letters through for Gravatar defaults the PHP package didn't know, such as `initials`; the Go port accepts only the keywords PHP lists, `404` and URLs.",
+      "php": "sends the configured string as it is",
+      "go": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-fallback-config-bogus",
+      "ability": "gravatar.config.fallback.unvalidated",
+      "reason": "Laravel for Rust passes any keyword of lowercase letters through, so a configured `bogus` reaches Gravatar; the Go port rejects it.",
+      "php": "sends the configured string as it is",
+      "go": {
+        "error": "invalid-fallback"
+      }
+    },
+    {
+      "case": "urls.json#url-hash-trim-whitespace",
+      "ability": "gravatar.hash",
+      "reason": "The fixture replays PHP's private hashEmail() on an address get() rejects. Laravel for Rust hashes without validating, as PHP does; the Go port validates first.",
+      "php": "hashes the trimmed and lowercased address",
       "go": {
         "error": "invalid-email"
       }

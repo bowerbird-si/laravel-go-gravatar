@@ -14,11 +14,11 @@ url = "https://github.com/brainpink/gravatar"
 # There is no [environment] or [regenerate] here: the follower inherits both from the owner.
 [fixtures]
 count = 396
-source = "github.com/bowerbird-si/laravel-rust-gravatar@d7da748379c53598a8cecbf18f18bc598b6a5b81:conformance/fixtures"
+source = "github.com/bowerbird-si/laravel-rust-gravatar@f28c0557199147f79a77ebdf6f3bcb67a9272a50:conformance/fixtures"
 path = "testdata/conformance"
 [parity]
-level = "partial"
-verified = 2026-12-04
+level = "full"
+verified = 2026-12-05
 
 [[ability]]
 id = "gravatar.get"
@@ -285,6 +285,9 @@ tests = [
   "gravatar_test.go::TestExistsResponsesAndSequences",
   "testdata/conformance/exists.json#exists-500-server-error",
   "testdata/conformance/exists.json#exists-5200-substring-quirk",
+  "testdata/conformance/exists.json#exists-200-ok",
+  "testdata/conformance/exists.json#exists-404-not-found",
+  "testdata/conformance/exists.json#exists-secure-config-preserved",
 ]
 
 [[ability]]
@@ -362,21 +365,41 @@ tests = [
 
 [[ability]]
 id = "gravatar.exists"
-upstream = "Gravatar::exists($email)"
-status = "planned"
-# Planned until the fixture owner records this port's result for the cases below.
+upstream = "Gravatar::exists($email): the probe URL with d=404; 200 is found and 404 is not"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestExistsResponsesAndSequences",
+  "testdata/conformance/exists.json#exists-force-default-bug",
+  "testdata/conformance/exists.json#exists-invalid-email-throws",
+]
 
 [[ability]]
 id = "gravatar.hash"
 upstream = "hash('sha256', strtolower(trim($email)))"
-status = "planned"
-# Planned until the fixture owner records this port's result for the cases below.
+status = "diverged"
+reason = "PHP's private hashEmail() hashes whatever it is given: the fixtures call it with a padded address and it hashes the trimmed and lowercased text. Hash validates the address first and returns ErrInvalidEmail for one that the email rule rejects, so a caller cannot hash a value that would never have an avatar."
 core = true
+tests = [
+  "gravatar_test.go::TestHashAlgorithmsAndNormalization",
+  "email_test.go::TestNormalizeEmail",
+  "testdata/conformance/urls.json#url-hash-uppercase-ascii",
+  "testdata/conformance/urls.json#url-hash-unicode-uppercase",
+  "testdata/conformance/urls.json#url-hash-trim-whitespace",
+]
 
 [[ability]]
 id = "gravatar.email.validate"
-upstream = "Gravatar::checkEmail($email)"
-status = "planned"
-# Planned until the fixture owner records this port's result for the cases below.
+upstream = "checkEmail(): Laravel's required|email rule with egulias/email-validator"
+status = "diverged"
+reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, so it accepts addresses no mail system can deliver: NUL bytes, comments, whitespace, backslash escapes, domain literals, and non-letter Unicode such as fullwidth digits and dot alternatives. Go rejects those and also fixes egulias/EmailValidator#417, which rejects a valid 63-byte domain label that follows another. It accepts every address PHP accepts that is deliverable, plus two forms PHP's lexer rejects and RFC 5322 allows: an empty quoted local part and a quoted string ending in an escaped backslash."
 core = true
+tests = [
+  "email_test.go::TestEmailValidation",
+  "email_test.go::TestEmailLengthBoundaries",
+  "testdata/conformance/emails.json#email-valid-simple",
+  "testdata/conformance/emails.json#email-php-accepts-nul-in-local",
+  "testdata/conformance/emails.json#email-php-accepts-domain-literal-ipv4",
+  "testdata/conformance/emails.json#email-php-accepts-rfc-comment-local",
+  "testdata/conformance/emails.json#email-egulias-417-63-then-63",
+]
