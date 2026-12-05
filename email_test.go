@@ -58,6 +58,9 @@ func TestEmailValidation(t *testing.T) {
 		`"unclosed@example.com`:                 false,
 		`"a"b"@example.com`:                     false,
 		`a@"b"@example.com`:                     false,
+		`ab"cd"@example.com`:                    false, // a quoted string glued to an atom
+		`a.b"c"@example.com`:                    false,
+		`a""@example.com`:                       false, // PHP's lexer lets this one through
 		"a@" + strings.Repeat("b", 64) + ".com": false,
 		"someone@😀.com":                         false,
 		"someone@example.com\u200b":             false, // zero-width space
@@ -119,8 +122,10 @@ func TestEmailValidation(t *testing.T) {
 	}
 
 	// This port follows RFC 5322 where PHP's lexer rejects a legal quoted
-	// string: a quoted atom that is not last, and a quoted backslash.
-	for _, email := range []string{`"a".b@example.com`, `"..".a@example.com`, `"just\\"@example.com`} {
+	// string: a quoted atom that is not first and not last, and a quoted
+	// backslash. A quoted string still has to start an atom, so it follows a
+	// dot or begins the local part.
+	for _, email := range []string{`"a".b@example.com`, `"a"."b"@example.com`, `"..".a@example.com`, `"just\\"@example.com`} {
 		if !validEmail(email) {
 			t.Errorf("validEmail(%q) = false, want true: RFC 5322 quoted string", email)
 		}
