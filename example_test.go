@@ -14,7 +14,7 @@ func Example() {
 		log.Fatal(err)
 	}
 
-	url, err := g.URL("someone@example.com")
+	url, err := g.URL("Someone@Example.com")
 	if err != nil {
 		log.Fatal(err)
 	}

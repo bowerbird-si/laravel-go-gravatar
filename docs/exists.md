@@ -1,0 +1,71 @@
+# Checking that an avatar exists
+
+`Exists` asks Gravatar whether an email address has an avatar of its own, with one HTTP `HEAD` request.
+
+```go
+ok, err := g.Exists(ctx, email)
+```
+
+| Gravatar answers | Result |
+| --- | --- |
+| 200 | `true, nil` |
+| 404 | `false, nil` |
+| Any other status | `false`, an error matching `gravatar.ErrUnexpectedStatus` |
+| No answer, or the time limit passed | `false`, the transport or context error |
+
+An invalid address returns `gravatar.ErrInvalidEmail` without a request, and a nil `ctx` returns
+`gravatar.ErrInvalidOption`.
+
+## The request
+
+`Exists` builds the same URL as `URL`, with two changes: `d=404`, so a missing avatar answers 404 instead
+of a default image, and no `forcedefault`, so the answer reflects the address and not the setting. Size,
+rating, extension, hash and host stay as configured:
+
+```text
+HEAD https://www.gravatar.com/avatar/<hash>.jpg?s=80&d=404&r=g
+User-Agent: laravel-go-gravatar
+```
+
+The maximum rating stays in the request, so Gravatar also answers 404 for an avatar that exists but is
+rated above it. To ask about every avatar, check with a copy that allows every rating:
+`g.With(gravatar.MaxRating(gravatar.RatingX))`.
+
+## Time limit
+
+Each call has a 5 second limit by default. Change it with `Timeout`, or turn it off with `Timeout(0)`:
+
+```go
+g, err := gravatar.New(gravatar.Timeout(2 * time.Second))
+```
+
+When `ctx` already has an earlier deadline, that deadline applies. When the limit passes, the error
+matches `context.DeadlineExceeded`.
+
+## Redirects
+
+The built-in client doesn't follow redirects: a 3xx answer is `gravatar.ErrUnexpectedStatus`. A client
+you supply with `HTTPClient` follows its own redirect policy.
+
+## Your own HTTP client
+
+```go
+g, err := gravatar.New(gravatar.HTTPClient(&http.Client{Transport: myTransport}))
+```
+
+`HTTPClient` takes any `gravatar.Doer`, an interface with `*http.Client`'s `Do` method. It must be safe
+for concurrent use. Use it for a proxy, tracing, or a test double. With `BaseURL` you can also point the
+request at an `httptest.Server`.
+
+Under Laravel for Go, `laravelgravatar` sends the request through the application's HTTP client, so
+`httpclienttest` fakes answer it; see [Laravel for Go](laravel.md#testing-exists).
+
+## How PHP differs
+
+PHP's `exists()` uses `@get_headers()`: a `GET` with no time limit that follows redirects. It searches
+the first status line for the text `200`, so a `5200` counts as found, and it returns the same `false`
+for a 404, a 500 and a network failure. It also keeps `forcedefault=y` in the request, so with
+`forceDefault` on, every address answers 404. And after any earlier `get()` on the same instance, PHP
+sends `d=mp` instead of `d=404` and never reports a missing avatar. Go has none of these behaviours.
+
+Next: [Laravel for Go](laravel.md).

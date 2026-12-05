@@ -4,17 +4,20 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20396%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
-Go port of [`creativeorange/gravatar`](https://github.com/brainpink/gravatar): Gravatar avatar URLs and existence checks for Go and Laravel for Go.
+Go port of [`creativeorange/gravatar`](https://github.com/brainpink/gravatar): build Gravatar avatar URLs
+from an email address and check whether an avatar exists. It works on its own in any Go program, and a
+`laravelgravatar` subpackage adds configuration, named groups and a `gravatar` view function for Laravel
+for Go.
 
-It aims to produce the same output as the PHP package on Laravel for Go, and is tested against fixtures
-that PHP itself generates.
+It follows creativeorange/gravatar 1.0.26, and its tests compare the output with fixtures that the PHP
+package generates. Where it differs from PHP, it says so below.
 
-**Status:** in development, not released yet.
+**Status:** pre-release. Install from the main branch.
 
 ## Quick start
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar
+go get github.com/bowerbird-si/laravel-go-gravatar@main
 ```
 
 ```go
@@ -22,18 +25,63 @@ package gravatar_test
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/bowerbird-si/laravel-go-gravatar"
 )
 
 // The quick start: the README shows this example, and CI runs it.
 func Example() {
-	fmt.Println(gravatar.Version != "")
-	// Output: true
+	g, err := gravatar.New(gravatar.Size(200), gravatar.Secure(true))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	url, err := g.URL("Someone@Example.com")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(url)
+	// Output:
+	// https://secure.gravatar.com/avatar/72497f475e4f76d0b28f57c73a084ece576d170874eba3ee2609d9afe4b71aab.jpg?s=200&d=mp&r=g
 }
 ```
 
-The same code is in [`example_test.go`](example_test.go); CI compiles it, and runs it when it has an `// Output:` line.
+The same code is in [`example_test.go`](example_test.go); CI compiles and runs it. The address is
+lowercased before hashing, so `Someone@Example.com` and `someone@example.com` give the same URL.
+
+To check whether someone has an avatar, call `Exists`. It sends one HTTP `HEAD` request to Gravatar:
+
+```go
+ok, err := g.Exists(ctx, "someone@example.com")
+// ok is true for 200, false for 404; err is set for anything else
+```
+
+In a Laravel for Go app, register the package, add a named group, and use the view function. This
+snippet compiles inside an app but doesn't run on its own:
+
+```go
+pkg, err := laravelgravatar.New(gravatar.Secure(true))
+if err != nil {
+	log.Fatal(err)
+}
+pkg, err = pkg.WithGroup("small", gravatar.Size(40), gravatar.Fallback(gravatar.FallbackIdenticon))
+if err != nil {
+	log.Fatal(err)
+}
+
+laravel.Run(laravel.Options{
+	Packages: []laravel.Package{pkg},
+	// Routes, Views, …
+})
+```
+
+```html
+<img src="{{gravatar .Email}}" alt="">
+<img src="{{gravatar .Email "small"}}" alt="">
+```
+
+See [Laravel for Go](docs/laravel.md) for the `GRAVATAR_*` variables and testing `Exists` with fakes.
 
 ## PHP parity
 
@@ -49,11 +97,123 @@ Every ability is listed in [`parity.toml`](parity.toml), with the tests that cov
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+Each item is a `diverged` row in [`parity.toml`](parity.toml), checked against PHP's own output.
+
+### State between calls
+
+- **No sticky fallback.** PHP stores the fallback on a shared singleton, so `fallback('retro')->get()`
+  leaks `d=retro` into every later call. After one `get()`, a later `exists()` probes with `d=mp`
+  instead of `d=404` and never reports a missing avatar. A Go `Gravatar` value is immutable; `With`
+  returns a copy.
+
+### `Exists`
+
+- **Transport.** PHP's `exists()` uses `@get_headers()`: a `GET` with no timeout that follows
+  redirects, where a network failure returns the same `false` as a missing avatar. Go sends one `HEAD`
+  request with a 5 second default timeout and redirects disabled, and returns an error for a failed
+  request.
+- **Status.** PHP searches the first status line for the text `200` and returns its offset, so a `5200`
+  counts as found and a `500` as missing. Go returns `(true, nil)` for 200, `(false, nil)` for 404, and
+  `ErrUnexpectedStatus` for any other status.
+- **`forceDefault`.** PHP keeps `forcedefault=y` in the probe, so with `forceDefault` on, every address
+  answers 404. Go leaves `forcedefault` out of the probe.
+
+A 404 also covers an avatar that exists but is rated above the configured maximum rating, in both.
+
+### Email validation
+
+- **Stricter on input that can't receive mail.** PHP applies Laravel's `required|email` rule, which only
+  asks whether `egulias/email-validator`'s parser finds no error. Go agrees with PHP on every
+  deliverable address, and rejects NUL bytes, comments (`a(b)c@example.com`), whitespace and Unicode
+  separators, backslash escapes, domain literals (`a@[127.0.0.1]`), and non-letter Unicode such as
+  fullwidth digits, the dot alternatives `。｡．·․`, combining marks, circled digits and roman numerals.
+- **More permissive in two places.** Go accepts a valid 63-byte domain label that follows another label,
+  which PHP rejects ([egulias/EmailValidator#417](https://github.com/egulias/EmailValidator/issues/417)),
+  and a quoted local part ending in an escaped backslash, which RFC 5322 allows and PHP's lexer rejects.
+- **`Hash` validates.** PHP's private `hashEmail()` hashes anything. `Hash` validates the address
+  first and returns `ErrInvalidEmail` for an invalid one, like `URL` and `Exists`.
+
+Before hashing, Go applies PHP's `strtolower(trim($email))`: it lowercases ASCII letters only, so
+`JÖRG@EXAMPLE.COM` hashes as `jÖrg@example.com`, as in PHP. An address with leading or trailing
+whitespace fails validation in both.
+
+### Options
+
+- **Fallback is a closed list.** PHP's `fallback()` silently ignores a value it doesn't recognise and
+  rejects `'404'`, while a *configured* fallback is sent as it is (`mm` stays `mm`) and its URL check
+  accepts `javascript:`, `file:`, user information and malformed URLs. Go's `Fallback` accepts the seven
+  Gravatar default images (`mm` becomes `mp`), `404`, or an `http`/`https` URL with a host and a path;
+  anything else, including `""`, is `ErrInvalidFallback`. Gravatar has added default images since, such
+  as `initials` and `color`; Go rejects them, so use a URL fallback instead. See
+  [Fallbacks](docs/fallbacks.md).
+- **Size.** PHP sends any integer. `Size` takes 0, which leaves `s` out, or 1 to 2048; anything else is
+  `ErrInvalidSize`.
+- **Rating.** PHP silently drops an unknown rating such as `PG` and turns `true` into `r=1`. `MaxRating`
+  takes exactly `g`, `pg`, `r` or `x`, or `""` to leave `r` out; anything else is `ErrInvalidRating`.
+- **Extension.** PHP appends any string to the URL path, so `.png` became `..png` and a crafted value
+  could add path segments or a query string. `Extension` takes `jpg`, `jpeg`, `png`, `gif` or `webp` in
+  any case and writes it in lower case, or `""` to leave it out; a leading dot or anything else is
+  `ErrInvalidExtension`.
+- **Empty query.** PHP always writes `?`, even with no parameters. A Go URL with no parameters ends at
+  the hash.
+
+### Laravel
+
+- **No facade.** `laravelgravatar.From`, `Group`, `URL` and `Exists` take the request's context instead
+  of a static facade.
+- **Configuration.** The package is registered explicitly in `laravel.Options.Packages`. Settings come
+  from `GRAVATAR_*` environment variables and options in code; named groups are defined with `WithGroup`
+  instead of a published `config/gravatar.php`. A `gravatar` view function replaces the facade in
+  templates.
+
+### Only in Go
+
+`HashAlgorithm(gravatar.MD5)` for callers that still need MD5 hashes, `BaseURL` for a mirror or a test
+server, `HTTPClient` to send `Exists` through your own client, and `Timeout` to bound it.
 
 ## Installation and configuration
 
-See the [guide](docs/index.md).
+```sh
+go get github.com/bowerbird-si/laravel-go-gravatar@main
+```
+
+The [guide](docs/index.md) covers [getting started](docs/getting-started.md), [options](docs/options.md),
+[fallbacks](docs/fallbacks.md), [email validation](docs/email-validation.md),
+[checking that an avatar exists](docs/exists.md), [Laravel for Go](docs/laravel.md) and
+[migrating from PHP](docs/migrating-from-php.md).
+
+Options, passed to `gravatar.New` or `g.With`:
+
+| Option | What | Default |
+| --- | --- | --- |
+| `Size(px)` | Avatar size in pixels, `s`; 0 leaves it out | 80 |
+| `Fallback(value)` | Default image, `404` or a URL, `d` | `mp` |
+| `NoFallback()` | Leave `d` out | |
+| `Secure(on)` | Use `https://secure.gravatar.com/avatar/` | off: `https://www.gravatar.com/avatar/` |
+| `BaseURL(u)` | Another avatar host, such as a mirror or a test server | |
+| `MaxRating(r)` | Maximum rating `g`, `pg`, `r` or `x`, `r`; `""` leaves it out | `g` |
+| `ForceDefault(on)` | Always show the default image, `forcedefault=y` | off |
+| `Extension(ext)` | File extension after the hash; `""` leaves it out | `jpg` |
+| `HashAlgorithm(a)` | `gravatar.SHA256` or `gravatar.MD5` | `SHA256` |
+| `HTTPClient(d)` | The client `Exists` sends its request with | built-in, redirects off |
+| `Timeout(d)` | Time limit for each `Exists` call; 0 turns it off | 5s |
+
+Environment variables, read by `laravelgravatar` when the app starts:
+
+| Variable | What | Default |
+| --- | --- | --- |
+| `GRAVATAR_SIZE` | Integer, 0 to 2048 | 80 |
+| `GRAVATAR_FALLBACK` | Default image, `404`, a URL, or `none` | `mp` |
+| `GRAVATAR_SECURE` | `true`/`false` (also `1`/`0`, `yes`/`no`, `on`/`off`) | `false` |
+| `GRAVATAR_MAX_RATING` | `g`, `pg`, `r`, `x`, or `none` | `g` |
+| `GRAVATAR_FORCE_DEFAULT` | Boolean, as `GRAVATAR_SECURE` | `false` |
+| `GRAVATAR_EXTENSION` | `jpg`, `jpeg`, `png`, `gif`, `webp`, or `none` | `jpg` |
+| `GRAVATAR_HASH` | `sha256` or `md5` | `sha256` |
+| `GRAVATAR_BASE_URL` | An absolute `http` or `https` URL | `https://www.gravatar.com/avatar/` |
+| `GRAVATAR_TIMEOUT` | A Go duration such as `2s`; `0s` turns it off | `5s` |
+
+`none` leaves the parameter out: Laravel for Go treats an empty variable as unset. An invalid value stops
+the app at startup with `ErrInvalidOption`.
 
 ## Compatibility
 
@@ -69,17 +229,19 @@ See the [guide](docs/index.md).
 
 ## Contributing
 
-Issues and pull requests are welcome, of any size: bug reports, failing test cases, docs fixes, new
-features. Contributions written with AI coding agents are welcome too; please say what you checked. Run
-`scripts/kit ci` before opening a pull request, and see [CONTRIBUTING.md](CONTRIBUTING.md). If you aren't
-sure, open an issue first.
+Contributions of every size are welcome: bug reports, failing test cases, docs fixes and features.
+AI-assisted contributions are welcome too; please say what you checked. Run `scripts/kit ci` before you
+open a pull request, and see [CONTRIBUTING.md](CONTRIBUTING.md). If you aren't sure, open an issue first.
 
 ## Credits
 
-Based on [creativeorange/gravatar](https://github.com/brainpink/gravatar). Its licence notice is in [NOTICE](NOTICE).
+Based on [creativeorange/gravatar](https://github.com/brainpink/gravatar) (MIT); its licence notice is
+in [NOTICE](NOTICE). Email domains are checked with
+[golang.org/x/net/idna](https://pkg.go.dev/golang.org/x/net/idna).
 
 ## Status and licence
 
-Maintenance status: active. MIT licensed, see [LICENSE](LICENSE).
+Maintenance status: active. Pre-release, available from the main branch under the
+[MIT licence](LICENSE).
 
 Community package, not affiliated with Laravel.
