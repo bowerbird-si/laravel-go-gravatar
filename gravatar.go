@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 )
@@ -97,7 +96,61 @@ var (
 	ErrUnknownGroup = errors.New("gravatar: unknown config group")
 	// ErrUnexpectedStatus reports that Exists received an HTTP status other than 200 or 404.
 	ErrUnexpectedStatus = errors.New("gravatar: unexpected response status")
+	// ErrRequestCancelled reports that Exists stopped because its context was
+	// cancelled. The error also matches context.Canceled.
+	ErrRequestCancelled = errors.New("gravatar: request cancelled")
+	// ErrRequestTimeout reports that Exists ran out of time: its context's
+	// deadline, or the Timeout option. The error also matches
+	// context.DeadlineExceeded.
+	ErrRequestTimeout = errors.New("gravatar: request timed out")
+	// ErrRequestFailed reports that Exists could not reach Gravatar: a DNS,
+	// connection or TLS failure. The error carries no detail from the
+	// transport, because that can contain the request URL and so the hash of
+	// the address.
+	ErrRequestFailed = errors.New("gravatar: request failed")
 )
+
+// transportError is one of the three request errors above. It wraps the
+// context's cause when there is one, so errors.Is still finds context.Canceled
+// and context.DeadlineExceeded, and nothing else.
+type transportError struct {
+	kind  error
+	cause error // context.Canceled, context.DeadlineExceeded, or nil
+}
+
+func (e *transportError) Error() string {
+	if e.cause == nil {
+		return e.kind.Error()
+	}
+	return e.kind.Error() + ": " + e.cause.Error()
+}
+
+func (e *transportError) Unwrap() error {
+	if e.cause != nil {
+		return errors.Join(e.kind, e.cause)
+	}
+	return e.kind
+}
+
+// categorizeRequestError replaces a transport's error with one of the three
+// request errors. Nothing the transport said is kept: a message can hold the
+// request URL, and so the hash of the address. ctx is the caller's context and
+// reqCtx the one the request ran with, which is ctx or one bounded by Timeout.
+func categorizeRequestError(err error, ctx, reqCtx context.Context) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, context.Canceled) || errors.Is(reqCtx.Err(), context.Canceled):
+		return &transportError{kind: ErrRequestCancelled, cause: context.Canceled}
+	case errors.Is(err, context.DeadlineExceeded) || errors.Is(reqCtx.Err(), context.DeadlineExceeded):
+		return &transportError{kind: ErrRequestTimeout, cause: context.DeadlineExceeded}
+	case errors.Is(err, ctx.Err()) && ctx.Err() != nil:
+		// The caller's context ended with another cause.
+		return &transportError{kind: ErrRequestCancelled, cause: context.Cause(ctx)}
+	default:
+		return &transportError{kind: ErrRequestFailed}
+	}
+}
 
 // optionError is an invalid-option error of one kind. It matches both itself
 // and [ErrInvalidOption].
@@ -248,13 +301,13 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodHead, probeURL, nil)
 	if err != nil {
-		return false, fmt.Errorf("gravatar: build request: %w", sanitizeTransportError(err, reqCtx))
+		return false, categorizeRequestError(err, ctx, reqCtx)
 	}
 	req.Header.Set("User-Agent", userAgent)
 
 	resp, err := cfg.client.Do(req)
 	if err != nil {
-		return false, fmt.Errorf("gravatar: exists request failed: %w", sanitizeTransportError(err, reqCtx))
+		return false, categorizeRequestError(err, ctx, reqCtx)
 	}
 	if resp == nil {
 		return false, fmt.Errorf("%w: nil response", ErrUnexpectedStatus)
@@ -272,17 +325,6 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 	default:
 		return false, fmt.Errorf("%w: HTTP %d", ErrUnexpectedStatus, resp.StatusCode)
 	}
-}
-
-func sanitizeTransportError(err error, ctx context.Context) error {
-	if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
-		return ctxErr
-	}
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) && urlErr.Err != nil {
-		return urlErr.Err
-	}
-	return err
 }
 
 func hashNormalized(normalized string, alg Algorithm) string {

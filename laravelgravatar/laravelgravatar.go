@@ -193,12 +193,24 @@ func Exists(ctx context.Context, email string, opts ...gravatar.Option) (bool, e
 type laravelDoer struct{}
 
 func (laravelDoer) Do(req *http.Request) (*http.Response, error) {
+	// The application's HTTP client carries its settings: a global
+	// Authorization header, query parameters, base URL, parameters and
+	// BeforeSending hooks. None of them may reach Gravatar, so a hook that
+	// runs last resets the request to exactly the probe this package built.
+	want := *req.URL
+	wantHeader := req.Header.Clone()
 	client := httpclient.UserAgent(req.Header.Get("User-Agent")).
 		CheckRedirect(func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}).
 		RetryWhen(func(error, int) bool {
 			return false
+		}).
+		BeforeSending(func(sent *http.Request) error {
+			*sent.URL = want
+			sent.Header = wantHeader.Clone()
+			sent.Host = ""
+			return nil
 		})
 
 	resp, err := client.Stream(req.Context(), req.Method, req.URL.String())

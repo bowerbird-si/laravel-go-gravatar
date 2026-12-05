@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/bowerbird-si/laravel-go-gravatar/laravelgravatar"
 	"go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/httpclient"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
@@ -68,8 +70,10 @@ func routes() laravel.Routes {
 			switch {
 			case errors.Is(err, gravatar.ErrUnexpectedStatus):
 				return web.Text("unexpected-status")
-			case errors.Is(err, context.DeadlineExceeded):
+			case errors.Is(err, gravatar.ErrRequestTimeout):
 				return web.Text("deadline")
+			case errors.Is(err, gravatar.ErrRequestFailed):
+				return web.Text("request-failed")
 			case err != nil:
 				return web.Fail(err)
 			case ok:
@@ -81,8 +85,10 @@ func routes() laravel.Routes {
 		route.Get("/exists-slow", func(r *web.Request) *web.Response {
 			ok, err := laravelgravatar.Exists(r, sampleEmail, gravatar.BaseURL(slowBase))
 			switch {
-			case errors.Is(err, context.DeadlineExceeded):
+			case errors.Is(err, gravatar.ErrRequestTimeout):
 				return web.Text("deadline")
+			case errors.Is(err, gravatar.ErrRequestFailed):
+				return web.Text("request-failed")
 			case err != nil:
 				return web.Fail(err)
 			case ok:
@@ -266,4 +272,94 @@ func TestExistsRedirectDisabledAndDeadline(t *testing.T) {
 
 	// The configured timeout bounds a slow upstream through the app's httpclient too.
 	client.Get("/exists-slow").AssertOK().AssertSee("deadline")
+}
+
+// TestProbeCarriesNothingFromTheApplication checks that an existence probe
+// sends only what this package built. The application's HTTP client can hold a
+// global Authorization header, query parameters and request hooks for its own
+// API calls; none of them may reach Gravatar.
+func TestProbeCarriesNothingFromTheApplication(t *testing.T) {
+	const secret = "application-secret-token"
+	pkg, err := laravelgravatar.New(gravatar.Secure(true))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	hookRan := false
+	client := laraveltest.New(t,
+		laravel.Options{
+			Packages: []laravel.Package{pkg},
+			Routes:   routes(),
+			HTTP: func(c *httpclient.Client) *httpclient.Client {
+				return c.
+					Header("Authorization", "Bearer "+secret).
+					Query(url.Values{"api_key": {secret}}).
+					BeforeSending(func(req *http.Request) error {
+						hookRan = true
+						req.Header.Set("X-Application-Hook", "ran")
+						return nil
+					})
+			},
+		},
+	)
+	fake := httpclienttest.New(client).
+		PreventStrayRequests().
+		Respond("https://secure.gravatar.com/avatar/*", httpclienttest.Status(http.StatusOK))
+
+	client.Get("/exists?email=" + sampleEmail).AssertOK().AssertSee("yes")
+
+	sent := fake.Sent()
+	if len(sent) != 1 {
+		t.Fatalf("the probe sent %d requests, want 1", len(sent))
+	}
+	probe := sent[0]
+	if probe.URL != "https://secure.gravatar.com/avatar/"+sampleSHA256+".jpg?s=80&d=404&r=g" {
+		t.Errorf("probe URL = %q; it carries the application's query or base URL", probe.URL)
+	}
+	for name, values := range probe.Header {
+		if strings.EqualFold(name, "User-Agent") || name == "Content-Length" {
+			continue
+		}
+		t.Errorf("probe sent header %s: %q; the application's credentials reached Gravatar", name, values)
+	}
+	if !hookRan {
+		t.Log("note: the application's hook did not run; nothing to strip")
+	}
+}
+
+// TestRequestErrorsCarryNoDigest checks that a failed probe never returns the
+// request URL, and so never the hash of the address, whatever client sent it.
+func TestRequestErrorsCarryNoDigest(t *testing.T) {
+	pkg, err := laravelgravatar.New(gravatar.Secure(true))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	client := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{pkg},
+		Routes:   routes(),
+	})
+	httpclienttest.New(client).
+		PreventStrayRequests().
+		Respond("*", httpclienttest.FailedConnection())
+	client.Get("/exists?email=" + sampleEmail).AssertOK().AssertSee("request-failed")
+
+	// A client of the application's own whose error quotes the whole URL.
+	quoting := &quotingClient{url: "https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg"}
+	core, err := gravatar.New(gravatar.HTTPClient(quoting))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	_, err = core.Exists(context.Background(), sampleEmail)
+	if !errors.Is(err, gravatar.ErrRequestFailed) {
+		t.Errorf("Exists with a failing client = %v, want ErrRequestFailed", err)
+	}
+	if err != nil && strings.Contains(err.Error(), sampleSHA256) {
+		t.Errorf("the error carries the digest: %v", err)
+	}
+}
+
+// quotingClient fails every request with an error that quotes the request URL.
+type quotingClient struct{ url string }
+
+func (q *quotingClient) Do(*http.Request) (*http.Response, error) {
+	return nil, &url.Error{Op: "Head", URL: q.url, Err: errors.New("dial tcp: connection refused")}
 }
