@@ -392,7 +392,7 @@ tests = [
 id = "gravatar.email.validate"
 upstream = "checkEmail(): Laravel's required|email rule with egulias/email-validator"
 status = "diverged"
-reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, so it accepts addresses no mail system can deliver: NUL bytes, comments, whitespace, backslash escapes, domain literals, and non-letter Unicode such as fullwidth digits and dot alternatives. Go rejects those and also fixes egulias/EmailValidator#417, which rejects a valid 63-byte domain label that follows another. It accepts every address PHP accepts that is deliverable, plus two forms PHP's lexer rejects and RFC 5322 allows: an empty quoted local part and a quoted string ending in an escaped backslash."
+reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, so it accepts addresses no mail system can deliver: NUL bytes, comments, whitespace, backslash escapes, domain literals, and non-letter Unicode such as fullwidth digits and dot alternatives. Go rejects those and also fixes egulias/EmailValidator#417, which rejects a valid 63-byte domain label that follows another. It accepts every address PHP accepts that is deliverable, plus one form PHP's lexer rejects and RFC 5322 allows: a quoted local part ending in an escaped backslash."
 core = true
 tests = [
   "email_test.go::TestEmailValidation",

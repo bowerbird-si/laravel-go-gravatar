@@ -125,9 +125,11 @@ func ForceDefault(on bool) Option {
 	}}
 }
 
-// Extension sets the file extension appended after the email hash
-// (PHP forceExtension). It accepts jpg, jpeg, png, gif, or webp (case
-// insensitive, optional single leading "."). Passing "" omits the extension.
+// Extension sets the file extension appended after the email hash (PHP
+// forceExtension). It accepts jpg, jpeg, png, gif, or webp in any case and
+// writes them in lower case. Give the extension without a leading dot: ".png"
+// is [ErrInvalidExtension], because PHP would add a second one to the path.
+// Passing "" omits the extension.
 func Extension(ext string) Option {
 	return Option{apply: func(cfg *config) error {
 		normalized, err := validateExtension(ext)
