@@ -391,6 +391,8 @@ func call(t *testing.T, in fixtureInput, caseConfig json.RawMessage, base *Grava
 	// group. PHP throws a TypeError for any other name that is not configured,
 	// and this port returns ErrUnknownGroup.
 	if in.Group != nil && *in.Group != "default" {
+		// null selects the default group, as it does in PHP. Any other name
+		// has to be a configured group, and "" is not one: PHP throws for it.
 		// A name that is not a plain key, such as one with a space or a dot,
 		// is refused here: PHP reads it through Laravel's dot notation and so
 		// resolves "profile.thumbnail" into a nested array. This port's groups

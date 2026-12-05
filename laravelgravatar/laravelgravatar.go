@@ -134,7 +134,11 @@ func (p Package) Register(app *laravel.Registrar) error {
 }
 
 func (s service) group(name string) (gravatar.Gravatar, error) {
-	if name == "" || name == "default" {
+	// "default" names the default group, as it does in PHP. An empty name is
+	// not a group at all: PHP throws a TypeError for it, and no group can be
+	// defined under it, so it is reported as unknown like any other missing
+	// name.
+	if name == "default" {
 		return s.defaultGravatar, nil
 	}
 	g, ok := s.groups[name]
@@ -170,9 +174,10 @@ func From(ctx context.Context) gravatar.Gravatar {
 }
 
 // Group returns the named configuration group installed on ctx's Laravel
-// application. Passing "" or "default" returns the default group. Unknown group
-// names return [gravatar.ErrUnknownGroup]. Like [From], it panics if ctx has no
-// application scope or [Package] was not registered.
+// application. Passing "default" returns the default group. Any other name
+// that matches no group, an empty one included, returns [gravatar.ErrUnknownGroup],
+// as PHP fails for a name that is not configured. Like [From], it panics if ctx
+// has no application scope or [Package] was not registered.
 func Group(ctx context.Context, name string) (gravatar.Gravatar, error) {
 	return laravel.ServicesOf[service](ctx).group(name)
 }
