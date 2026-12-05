@@ -25,6 +25,12 @@ laravel.Run(laravel.Options{
 The options you pass to `laravelgravatar.New` are the app's defaults. `laravelgravatar.Package{}`
 installs the plain defaults plus any `GRAVATAR_*` variables.
 
+PHP finds the provider through Composer and publishes `config/gravatar.php` with `vendor:publish`.
+Neither exists here: listing the package is the registration, and the variables and options are the
+configuration. List the package once per app: a second entry makes `laravel.New` return an error about two packages registering the same service.
+Every `Gravatar` value is immutable, so PHP's shared instance, whose stored fallback leaks from one call
+to the next, has no counterpart.
+
 ## Environment variables
 
 The package reads these when the app starts:

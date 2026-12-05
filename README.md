@@ -165,10 +165,13 @@ whitespace fails validation in both.
 
 - **No facade.** `laravelgravatar.From`, `Group`, `URL` and `Exists` take the request's context instead
   of a static facade.
-- **Configuration.** The package is registered explicitly in `laravel.Options.Packages`. Settings come
-  from `GRAVATAR_*` environment variables and options in code; named groups are defined with `WithGroup`
-  instead of a published `config/gravatar.php`. A `gravatar` view function replaces the facade in
-  templates.
+- **Configuration and registration.** There is no `vendor:publish` and no Composer discovery: the
+  application lists `laravelgravatar.Package` in `laravel.Options.Packages`. Settings come from
+  `GRAVATAR_*` environment variables and options in code, layered over the built-in defaults as
+  `mergeConfigFrom` layers a published file; named groups are defined with `WithGroup` instead of a
+  `config/gravatar.php` array. A `gravatar` view function replaces the facade in templates.
+- **No shared instance.** PHP's provider registers one `Gravatar` that every call shares. Go hands out
+  immutable values, so no request can change what another one sees.
 
 ### Only in Go
 
