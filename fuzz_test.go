@@ -346,13 +346,3 @@ func isHex(s string) bool {
 	}
 	return s != ""
 }
-
-// splitAddress returns the local part and the domain of an address that
-// validEmail accepted.
-func splitAddress(email string) (local, domain string, ok bool) {
-	at, ok := localPartEnd(email)
-	if !ok {
-		return "", "", false
-	}
-	return email[:at], email[at+1:], true
-}
