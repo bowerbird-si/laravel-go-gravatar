@@ -26,5 +26,13 @@ Install the pre-release from the main branch.
 | Check whether someone has an avatar | [Checking that an avatar exists](exists.md) |
 | Use it in a Laravel for Go app: settings, groups, views, tests | [Laravel for Go](laravel.md) |
 | Find the Go equivalent of a PHP call | [Migrating from PHP](migrating-from-php.md) |
+| Copy whole recipes: a template, a group, an existence check, a mirror | [Cookbook](cookbook.md) |
+
+## Operations and security
+
+| If you want to… | Read |
+| --- | --- |
+| Know what the package checks, what it logs, and what is left to you | [Security](security.md) |
+| Look up an error and its fix | [Troubleshooting](troubleshooting.md) |
 
 Community package, not affiliated with Laravel.

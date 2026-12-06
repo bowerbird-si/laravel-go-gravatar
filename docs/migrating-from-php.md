@@ -67,3 +67,5 @@ A `null` or empty value in PHP's configuration, which leaves the parameter out, 
 
 The full list, with the reason for each, is in the README's
 [Differences from PHP](https://github.com/bowerbird-si/laravel-go-gravatar#differences-from-php).
+
+Next: [Cookbook](cookbook.md).
