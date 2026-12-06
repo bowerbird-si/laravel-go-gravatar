@@ -1,14 +1,16 @@
 // Package laravelgravatar integrates [github.com/bowerbird-si/laravel-go-gravatar]
 // with Laravel for Go: application-wide configuration from GRAVATAR_* environment
 // variables and functional options, named config groups, request-scoped helpers,
-// outgoing HTTP integration via go.laravel.com/httpclient, and a gravatar view
-// function for html/template.
+// and a gravatar view function for html/template.
 //
 // Equivalent to PHP Creativeorange\Gravatar\GravatarServiceProvider and
 // Creativeorange\Gravatar\Facades\Gravatar.
 //
-// Note that Laravel's httpclient logs and tracing spans retain the avatar hash
-// digest in the outgoing request path even when query parameters are redacted.
+// The existence probe does not use the application's HTTP client. That client
+// carries the application's global headers, query parameters and hooks, and
+// none of them may reach Gravatar. So httpclienttest fakes do not intercept
+// the probe: a test supplies its own client with gravatar.HTTPClient, which is
+// also how an application routes the probe through a proxy.
 //
 // Community package, not affiliated with Laravel.
 package laravelgravatar
@@ -86,9 +88,8 @@ func (p Package) WithGroup(name string, opts ...gravatar.Option) (Package, error
 // named groups, registers the Gravatar service on app, and installs the
 // gravatar template function.
 //
-// Precedence from lowest to highest: built-in defaults < Laravel httpclient
-// transport < GRAVATAR_* environment variables < New options < WithGroup
-// options < per-call options.
+// Precedence from lowest to highest: built-in defaults < GRAVATAR_* environment
+// variables < New options < WithGroup options < per-call options.
 func (p Package) Register(app *laravel.Registrar) error {
 	envOpts, err := optionsFromEnv(app.Env())
 	if err != nil {
@@ -200,8 +201,10 @@ func URL(ctx context.Context, email string, opts ...gravatar.Option) (string, er
 
 // Exists checks whether a Gravatar exists for email using the application's
 // default group with optional per-call overrides (equivalent to PHP
-// Gravatar::exists($email)). By default it sends requests through the
-// application's go.laravel.com/httpclient so httpclienttest fakes intercept it.
+// Gravatar::exists($email)). The request is sent by the package's own client,
+// not the application's HTTP client, so none of the application's global
+// headers, query parameters or hooks reach Gravatar. To test it, or to route
+// it through a proxy, pass gravatar.HTTPClient to New.
 func Exists(ctx context.Context, email string, opts ...gravatar.Option) (bool, error) {
 	g, err := From(ctx).With(opts...)
 	if err != nil {

@@ -337,12 +337,23 @@ func validateHostPort(parsed *url.URL, invalid error) error {
 		}
 	}
 	if strings.HasPrefix(parsed.Host, "[") {
-		if net.ParseIP(host) == nil {
+		// A bracketed host is "[<IPv6>]" or "[<IPv6>]:<port>", so it ends
+		// with "]" or has "]:" before its port.
+		if net.ParseIP(host) == nil || !(strings.HasSuffix(parsed.Host, "]") || strings.Contains(parsed.Host, "]:")) {
 			return fmt.Errorf("%w: invalid IP literal host", invalid)
 		}
 		return nil
 	}
-	if net.ParseIP(host) != nil {
+	// A colon belongs in a host only inside brackets. url.Parse refuses an
+	// authority such as "0::A" before this rule runs, but the rule does not
+	// rely on that: a host with a colon in it is not a name.
+	if strings.Contains(host, ":") {
+		return fmt.Errorf("%w: a colon in a host needs brackets", invalid)
+	}
+	// A dotted-decimal IPv4 address, with or without the trailing root dot
+	// that a fully qualified name may carry, so "192.168.0.1." is accepted
+	// like "example.com.".
+	if ip := strings.TrimSuffix(host, "."); net.ParseIP(ip) != nil && strings.Count(ip, ".") == 3 {
 		return nil
 	}
 	if !validURLHost(host) {
@@ -351,12 +362,19 @@ func validateHostPort(parsed *url.URL, invalid error) error {
 	return nil
 }
 
-// validURLHost reports whether host is a name that resolves: dot-separated
-// ASCII labels of letters, digits, and hyphens, none starting or ending with
-// a hyphen, at most 63 bytes each. A trailing dot, the fully qualified form
-// of a name, is allowed. When the last label is all digits the name has to be
-// an IPv4 address in dotted-decimal notation, as a resolver reads it, so
-// 999.999.999.999 is not a host. An IPv6 literal was checked by the caller.
+// validURLHost reports whether host is a DNS name. A host is one of three
+// things: a bracketed IPv6 literal, an IPv4 address in dotted-decimal
+// notation, or a DNS name. The caller has already settled the first two, so
+// this decides the third.
+//
+// A DNS name is dot-separated ASCII labels of letters, digits and hyphens,
+// none starting or ending with a hyphen, at most 63 bytes each and 253 in
+// all. A trailing dot, the fully qualified form, is allowed. The last label
+// must not be a number in any spelling a resolver or a browser would read as
+// an address: all decimal digits (999.999.999.999), or hexadecimal such as
+// 0x7f000001, which is loopback in another notation. Such a host is refused
+// rather than passed on as a name, since different readers disagree on what
+// it addresses.
 func validURLHost(host string) bool {
 	host = strings.TrimSuffix(host, ".")
 	if host == "" || len(host) > 253 {
@@ -368,17 +386,49 @@ func validURLHost(host string) bool {
 			return false
 		}
 		for i := range len(label) {
-			c := label[i]
-			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+			if c := label[i]; !isHostByte(c) {
 				return false
 			}
 		}
 	}
-	last := labels[len(labels)-1]
-	if !strings.ContainsFunc(last, func(r rune) bool { return r < '0' || r > '9' }) {
-		return net.ParseIP(host).To4() != nil
+	return !isNumericLabel(labels[len(labels)-1])
+}
+
+// isHostByte reports whether c may appear in a DNS label.
+func isHostByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
+}
+
+// isNumericLabel reports whether label is a number in a spelling that could
+// be read as an address: all decimal digits, a 0x hexadecimal form, or all
+// hexadecimal digits long enough to be one. A single letter of a name, such
+// as "c" or "d", is not treated as a number on its own.
+func isNumericLabel(label string) bool {
+	if label == "" {
+		return false
 	}
-	return true
+	if len(label) > 2 && (label[0] == '0' || label[0] == 'X' || label[0] == 'x') &&
+		(label[1] == 'x' || label[1] == 'X') {
+		return isAll(label[2:], isHexDigit)
+	}
+	if isAll(label, func(c byte) bool { return c >= '0' && c <= '9' }) {
+		return true
+	}
+	// A run of eight hexadecimal digits is a 32-bit address.
+	return len(label) == 8 && isAll(label, isHexDigit)
+}
+
+func isAll(s string, ok func(byte) bool) bool {
+	for i := range len(s) {
+		if !ok(s[i]) {
+			return false
+		}
+	}
+	return s != ""
+}
+
+func isHexDigit(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }
 
 func hasForbiddenURLChars(s string) bool {

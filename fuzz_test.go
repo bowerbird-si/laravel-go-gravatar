@@ -1,8 +1,12 @@
 package gravatar
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"net"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -127,33 +131,39 @@ func FuzzValidEmail(f *testing.F) {
 			t.Fatalf("accepted a malformed local part: %q", local)
 		}
 
-		// The URL puts the hash of the normalised address on the wire, as one
-		// path segment, and nothing of the address.
-		raw, err := Gravatar{}.URL(email)
-		if err != nil {
-			t.Fatalf("URL rejected an address the rule accepted: %q, %v", email, err)
+		// The URL is built from known parts: the default host, the path
+		// avatar/<hash>.jpg, and the query s=80&d=mp&r=g. Nothing of the
+		// address is in it. The parts are compared whole, so a local part that
+		// happens to be "gravatar" is not mistaken for a leak into the host.
+		want := sha256Hex(normalizeEmail(email))
+		raw := Gravatar{}.mustURL(t, email)
+		const prefix = "https://www.gravatar.com/avatar/"
+		if !strings.HasPrefix(raw, prefix) {
+			t.Fatalf("the URL is not on the default host: %q", raw)
 		}
-		u, err := url.Parse(raw)
-		if err != nil {
-			t.Fatalf("URL built a URL that does not parse: %q, %v", raw, err)
-		}
-		want := hashNormalized(normalizeEmail(email), SHA256)
-		segments := strings.Split(strings.Trim(u.Path, "/"), "/")
-		if len(segments) != 2 || segments[0] != "avatar" ||
-			segments[1] != want+".jpg" && segments[1] != want {
-			t.Fatalf("the URL path is not avatar/<hash>.jpg: %q for %q", u.Path, email)
-		}
-		// The address itself is not in the URL. This can only be checked for a
-		// local part long enough that it cannot occur in a hex hash by chance:
-		// a short one, such as "000", is in almost every hash.
-		if len(local) >= 8 && !isHex(strings.ToLower(local)) {
-			for _, part := range []string{u.Path, u.RawQuery, u.Fragment, u.Host} {
-				if strings.Contains(part, local) {
-					t.Fatalf("the URL carries the local part: %q in %q", local, part)
-				}
-			}
+		rest := raw[len(prefix):]
+		if rest != want+".jpg?s=80&d=mp&r=g" {
+			t.Fatalf("the URL after the host is %q, want <hash>.jpg?s=80&d=mp&r=g", rest)
 		}
 	})
+}
+
+// mustURL builds the URL for an address the rule accepted, and fails the
+// test if it cannot be built.
+func (Gravatar) mustURL(t *testing.T, email string) string {
+	t.Helper()
+	raw, err := Gravatar{}.URL(email)
+	if err != nil {
+		t.Fatalf("URL rejected an address the rule accepted: %q, %v", email, err)
+	}
+	return raw
+}
+
+// sha256Hex is the hash the URL must carry, computed here with the standard
+// library so the check does not rely on the package's own hash helper.
+func sha256Hex(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
 }
 
 // FuzzFallbackURL checks that the fallback check accepts no URL with a scheme
@@ -327,12 +337,21 @@ func FuzzValidGroupName(f *testing.F) {
 		if !errors.Is(err, ErrInvalidGroupName) || !errors.Is(err, ErrInvalidOption) {
 			t.Fatalf("ValidGroupName(%q) = %v, want ErrInvalidGroupName", name, err)
 		}
-		// The error is the same whatever the name: a fixed sentence, with
-		// nothing from the input in it. Checking that the message "does not
-		// contain the name" would be wrong here, since a short name made of
-		// common letters occurs in any English sentence.
-		if len(name) > 12 && strings.Contains(err.Error(), name) {
-			t.Fatalf("the error repeats the group name %q: %q", name, err.Error())
+		// The error is one fixed sentence for every bad name, so a crafted
+		// name cannot put anything into a log through it. It is compared to
+		// the expected text itself, not to the input: an input equal to the
+		// sentence must not be mistaken for a leak.
+		const badNameText = "gravatar: invalid group name: use ASCII letters, digits, hyphens and underscores"
+		const reservedNameText = "gravatar: invalid group name: the default group's name cannot be reused, and a name cannot be empty"
+		const longNameText = "gravatar: invalid group name: a group name is at most 64 characters"
+		wantText := badNameText
+		if name == "" || name == "default" {
+			wantText = reservedNameText
+		} else if len(name) > 64 {
+			wantText = longNameText
+		}
+		if err.Error() != wantText {
+			t.Fatalf("ValidGroupName(%q) = %q, want %q", name, err.Error(), wantText)
 		}
 	})
 }
@@ -345,4 +364,137 @@ func isHex(s string) bool {
 		}
 	}
 	return s != ""
+}
+
+// Hosts the rule must accept and must refuse, so that a validator that
+// refused everything or accepted anything would fail.
+var (
+	mustAcceptHosts = []string{
+		"example.com", "www.gravatar.com", "example.com.", "a.b.c", "api2.example.com", "s3.amazonaws.com",
+		"xn--e28h", "xn--bcher-kva.example", "192.168.0.1", "127.0.0.1", "[::1]", "[2001:db8::1]", "[::1]:8080",
+		"c0a8", "abc", "d", "c", "1example", "example1", "x7f", "ff", "7f", "0x",
+	}
+	mustRefuseHosts = []string{
+		"0x7f000001", "0X7F000001", "0x7f.0.0.1", "0xC0A80001", "7f000001", "deadbeef", "0x7f.1",
+		"999.999.999.999", "256.1.1.1", "01.2.3.4", "1.2.3.4.5", "example.com:0", "example.com:65536",
+		"example.com:abc", "example.com:", "-example.com", "example-.com", "exa_mple.com", ".example.com",
+		"example..com", "example.com..", "", "exa mple.com", "example.com\n", "[::1%eth0]",
+		// A bracketed IPv4 such as [127.0.0.1] is refused earlier, by url.Parse,
+		// before this rule sees the host; TestOptionErrorSentinels covers it.
+		// A number is an address, not a name.
+		"0", "1", "12", "123", "1234", "0xa",
+	}
+)
+
+// FuzzHostPort checks the host and port rule both ways: against the lists
+// above, so that a validator which refused everything, or accepted anything,
+// would fail, and against a statement of the rule written out here.
+func FuzzHostPort(f *testing.F) {
+	for _, h := range mustAcceptHosts {
+		if err := hostPortOK(h); err != nil {
+			f.Fatalf("the rule must accept %q: %v", h, err)
+		}
+		f.Add(h)
+	}
+	for _, h := range mustRefuseHosts {
+		if err := hostPortOK(h); err == nil {
+			f.Fatalf("the rule must refuse %q", h)
+		}
+		f.Add(h)
+	}
+	f.Fuzz(func(t *testing.T, hostport string) {
+		err := hostPortOK(hostport)
+		// The rule, stated independently.
+		//
+		// Split off the port first: everything after the closing bracket of a
+		// bracketed literal, or after the last colon when there is no bracket.
+		host, port := hostport, ""
+		if strings.HasPrefix(hostport, "[") {
+			if i := strings.IndexByte(hostport, ']'); i >= 0 {
+				host, port = hostport[:i+1], hostport[i+1:]
+				// After a closing bracket only a port may follow, written as
+				// ":<digits>". Anything else refuses the whole host.
+				if rest := port; rest != "" && (rest[0] != ':' || len(rest) == 1) {
+					host = "!trailing text after bracket"
+				}
+				port = strings.TrimPrefix(port, ":")
+			}
+		} else if i := strings.LastIndexByte(hostport, ':'); i >= 0 {
+			host, port = hostport[:i], hostport[i+1:]
+		}
+		// A port is absent, or 1 to 65535 written in at most five decimals.
+		// A colon with nothing after it is not an absent port: it is a refusal.
+		// A port is absent, or 1 to 65535 written in decimal digits only: a
+		// sign, a space or any other character refuses it.
+		portOK := port == "" && !strings.HasSuffix(hostport, ":")
+		if port != "" {
+			n, err := strconv.Atoi(port)
+			portOK = err == nil && isAll(port, isDecDigit) && n >= 1 && n <= 65535
+		}
+		// A colon in a host is only allowed inside brackets; url.Parse refuses
+		// an authority like "0::A" before this rule ever sees it.
+		hostOK := host != "" && (strings.HasPrefix(host, "[") || !strings.Contains(host, ":"))
+		switch {
+		case !hostOK:
+			// already refused above
+		case strings.HasPrefix(host, "["):
+			// A bracketed literal holds an IPv6 address and no zone.
+			inner := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+			hostOK = strings.HasSuffix(host, "]") && !strings.Contains(inner, "%") &&
+				net.ParseIP(inner) != nil && strings.Contains(inner, ":")
+		case net.ParseIP(strings.TrimSuffix(host, ".")) != nil && strings.Count(strings.TrimSuffix(host, "."), ".") == 3 &&
+			isAll(strings.ReplaceAll(strings.TrimSuffix(host, "."), ".", ""), isDecDigit):
+			// A dotted-decimal IPv4 address, each part below 256.
+			for _, part := range strings.Split(strings.TrimSuffix(host, "."), ".") {
+				if part == "" || len(part) > 1 && part[0] == '0' || len(part) == 3 && part > "255" || len(part) > 3 {
+					hostOK = false
+				}
+			}
+		default:
+			// Otherwise a DNS name: labels of ASCII letters, digits and
+			// hyphens, none empty, none starting or ending with a hyphen,
+			// at most 63 bytes each, and the last label not a number.
+			name := strings.TrimSuffix(host, ".")
+			// Anything that is not an ASCII letter, a digit, a hyphen or a dot
+			// refuses the name, control characters included.
+			hostOK = name != "" && len(name) <= 253 && isAll(strings.ReplaceAll(name, ".", ""), func(c byte) bool {
+				return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
+			})
+			for _, label := range strings.Split(name, ".") {
+				if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+					hostOK = false
+				}
+			}
+			if hostOK && isNumericSpelling(name) {
+				hostOK = false
+			}
+		}
+		if portOK && hostOK && err != nil {
+			t.Fatalf("refused %q, which the rule accepts: %v", hostport, err)
+		}
+		if (!portOK || !hostOK) && err == nil {
+			t.Fatalf("accepted %q, which the rule refuses", hostport)
+		}
+	})
+}
+
+// isNumericSpelling reports whether host is an address in a notation other
+// than dotted decimal, or its last label is a number.
+func isNumericSpelling(host string) bool {
+	host = strings.TrimSuffix(host, ".")
+	if net.ParseIP(host) != nil {
+		return false // a canonical address is accepted
+	}
+	last := host
+	if i := strings.LastIndexByte(host, '.'); i >= 0 {
+		last = host[i+1:]
+	}
+	return isNumericLabel(last) || isAll(last, isDecDigit)
+}
+
+func isDecDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+// hostPortOK applies the package's rule to a host, or a host and port.
+func hostPortOK(hostport string) error {
+	return validateHostPort(&url.URL{Scheme: "https", Host: hostport}, ErrInvalidBaseURL)
 }

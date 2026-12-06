@@ -269,7 +269,7 @@ tests = [
 id = "gravatar.exists.transport"
 upstream = "Gravatar::exists() uses @get_headers(): a GET with no timeout that follows redirects; a failed request is false"
 status = "diverged"
-reason = "Gravatar::exists() uses @get_headers(): a GET with no timeout that follows redirects, and a failed request is the same false as a missing avatar. Exists sends one HEAD request with d=404, a timeout, and redirects disabled, and returns an error for a failed request or a status other than 200 and 404."
+reason = "Gravatar::exists() uses @get_headers(): a GET that follows redirects and sets no timeout of its own, so it waits up to PHP's default_socket_timeout, 60 seconds by default, for each read. A failed request and a redirect answer false, the same as an address without an avatar. Exists makes one HEAD attempt with a time limit of its own, follows no redirect, and returns an error for both."
 core = true
 tests = [
   "gravatar_test.go::TestExistsResponsesAndSequences",
