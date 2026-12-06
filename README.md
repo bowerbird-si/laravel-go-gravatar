@@ -170,9 +170,11 @@ whitespace fails validation in both.
   of a static facade.
 - **Configuration and registration.** There is no `vendor:publish` and no Composer discovery: the
   application lists `laravelgravatar.Package` in `laravel.Options.Packages`. Settings come from
-  `GRAVATAR_*` environment variables and options in code, layered over the built-in defaults as
-  `mergeConfigFrom` layers a published file; named groups are defined with `WithGroup` instead of a
-  `config/gravatar.php` array. A `gravatar` view function replaces the facade in templates.
+  `GRAVATAR_*` environment variables and options in code, each setting over its built-in default;
+  named groups are defined with `WithGroup` instead of a `config/gravatar.php` array. A `gravatar`
+  view function replaces the facade in templates. PHP is coarser here: a published `default` group
+  replaces the shipped one whole, so a key the file leaves out is absent, while Go fills in the
+  default for every setting you do not give.
 - **No shared instance.** PHP's provider registers one `Gravatar` that every call shares. Go hands out
   immutable values, so no request can change what another one sees.
 - **Group names are plain identifiers.** PHP finds a group with `config('gravatar.' . $name)`, so a key

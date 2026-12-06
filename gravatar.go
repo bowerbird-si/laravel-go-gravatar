@@ -64,7 +64,10 @@ type Algorithm uint8
 const (
 	// SHA256 is the default algorithm, matching creativeorange/gravatar v1.0.26.
 	SHA256 Algorithm = iota + 1
-	// MD5 is an opt-in legacy algorithm accepted by Gravatar.
+	// MD5 is the legacy algorithm, for callers whose stored hashes are MD5.
+	// Gravatar served an MD5-hashed avatar when this was checked on 5 December
+	// 2026, but its documentation describes SHA-256 alone and does not
+	// promise MD5, so take it as a path with no guarantee behind it.
 	MD5
 )
 

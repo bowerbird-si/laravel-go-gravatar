@@ -39,7 +39,7 @@ characters and turns `。` into `.`), the runes are limited first, and a domain 
 is decoded back and has to equal the input ignoring case. Nothing may change on the way to the hash.
 
 Every difference from PHP is recorded in the shared fixtures' `differences.json` under the ability
-`gravatar.email.validate`, 54 cases, and `TestEmailValidation` pins the rule.
+`gravatar.email.validate`, 55 cases, and `TestEmailValidation` pins the rule.
 
 ## Consequences
 
