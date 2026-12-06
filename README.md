@@ -124,24 +124,25 @@ A 404 also covers an avatar that exists but is rated above the configured maximu
 
 ### Email validation
 
-- **A deliberate subset of what PHP and the mail standards allow.** PHP applies Laravel's
-  `required|email` rule, which only asks whether `egulias/email-validator`'s parser finds no error. Go
-  accepts every address in everyday use and agrees with PHP on all of them. It is narrower in two ways
-  that matter to a real address: it rejects domain literals, such as `postmaster@[127.0.0.1]`, which
-  SMTP delivers to, and any character outside ASCII letters, digits, hyphens and dots, which SMTPUTF8
-  permits. It also rejects what PHP takes by accident: NUL bytes, comments (`a(b)c@example.com`),
-  whitespace and Unicode separators, backslash escapes, fullwidth digits, the dot alternatives
-  `。｡．·․`, combining marks, circled digits and roman numerals. See
-  [Email validation](docs/email-validation.md) for the exact rule.
-- **More permissive in two places.** Go accepts a valid 63-byte domain label that follows another label,
-  which PHP rejects ([egulias/EmailValidator#417](https://github.com/egulias/EmailValidator/issues/417)),
-  and a quoted local part ending in an escaped backslash, which RFC 5322 allows and PHP's lexer rejects.
+- **A deliberate subset, different from PHP in both directions.** PHP applies Laravel's `required|email`
+  rule, which only asks whether `egulias/email-validator`'s parser finds no error. Go refuses what that
+  rule lets through: NUL bytes and other control characters, comments (`a(b)c@example.com`), backslash
+  escapes, domain literals (`postmaster@[127.0.0.1]`), non-letter Unicode such as fullwidth digits and
+  the dot alternatives `。｡．·․`, and some whitespace a no-break space, or an ideographic space before
+  the address that PHP accepts. Go also refuses `a""@example.com`, the one glued quoted form PHP
+  accepts. An ASCII space or tab around the address fails in both.
+- **More permissive on what PHP's lexer cannot parse.** Go follows RFC 5322 where PHP's validator falls
+  short: a quoted string may sit anywhere among the atoms so long as it starts one, as in
+  `"a".b@example.com`; it may end in an escaped backslash; and a 63-byte domain label may follow
+  another label, which PHP rejects for a bug
+  ([egulias/EmailValidator#417](https://github.com/egulias/EmailValidator/issues/417)).
 - **`Hash` validates.** PHP's private `hashEmail()` hashes anything. `Hash` validates the address
   first and returns `ErrInvalidEmail` for an invalid one, like `URL` and `Exists`.
 
 Before hashing, Go applies PHP's `strtolower(trim($email))`: it lowercases ASCII letters only, so
-`JÖRG@EXAMPLE.COM` hashes as `jÖrg@example.com`, as in PHP. An address with leading or trailing
-whitespace fails validation in both.
+`JÖRG@EXAMPLE.COM` hashes as `jÖrg@example.com`, as in PHP. Validation runs on the address as given,
+before that trim. See [Email validation](docs/email-validation.md) for every case, each checked against
+PHP 8.5.12.
 
 ### Options
 
@@ -244,7 +245,7 @@ the app at startup with `ErrInvalidOption`.
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-28 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
+29 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

@@ -399,7 +399,7 @@ tests = [
 id = "gravatar.email.validate"
 upstream = "checkEmail(): Laravel's required|email rule with egulias/email-validator"
 status = "diverged"
-reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, so it accepts addresses that are malformed or that no mail system uses: NUL bytes, comments, whitespace, backslash escapes, a quoted string glued to an atom, and non-letter Unicode such as fullwidth digits and dot alternatives. Go rejects those, and is a deliberate subset of the standards: it refuses domain literals and any character outside ASCII letters, digits, hyphens and dots. It agrees with PHP on every address in everyday use, and accepts two forms PHP rejects: a 63-byte domain label that follows another (egulias/EmailValidator#417) and a quoted string ending in an escaped backslash."
+reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error. Go is narrower than PHP: it refuses NUL bytes and control characters, comments, backslash escapes, domain literals, non-letter Unicode such as fullwidth digits and dot alternatives, a quoted string glued to an unquoted atom (and a double pair of quotes, the one glued form PHP accepts), and some whitespace, such as a no-break space. It is wider than PHP, whose lexer cannot parse forms RFC 5322 allows: a quoted string anywhere among the atoms so long as it starts one, a quoted string ending in an escaped backslash, and a 63-byte domain label that follows another (egulias/EmailValidator#417). Every case was checked against PHP 8.5.12."
 core = true
 tests = [
   "email_test.go::TestEmailValidation",

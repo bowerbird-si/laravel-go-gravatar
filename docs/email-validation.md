@@ -37,27 +37,41 @@ the standards in two ways, and a user with one of these addresses will get `ErrI
   symbol or a control character. Go takes non-ASCII letters, and refuses the rest: fullwidth digits,
   the dot alternatives `。｡．·․`, combining marks, circled digits and roman numerals.
 
-It is also narrower than PHP on input PHP takes by accident:
+It is also narrower than PHP on input PHP takes by accident. Each item below was checked against PHP
+8.5.12 with Laravel 13.45:
 
 - NUL bytes and other control characters;
 - comments, such as `(note)` in the local part or the domain;
-- whitespace and Unicode separators, such as a no-break space or an ideographic space, in the address;
 - backslash escapes outside a quoted string, such as `a\@example.com`;
-- a quoted string that does not start an atom: `ab"cd"@example.com`, `a.b"c"@example.com` and
-  `a""@example.com`. PHP's lexer misses the last one because an empty quoted string yields no token.
+- a quoted string glued to an unquoted atom: `ab"cd"@example.com` and `a.b"c"@example.com`. PHP
+  refuses both, and so does Go;
+- `a""@example.com`, an empty quoted string glued to an atom. This is the one glued form PHP accepts:
+    its lexer gives an empty quoted string no token, so it never sees the quote;
+- some, but not all, whitespace around the address. An ASCII space or a tab before or after it fails
+  in both. A no-break space (U+00A0) before or after it, or an ideographic space (U+3000) before it,
+  passes in PHP and fails in Go.
+
+So Go is not a superset of PHP's refusals and not a subset of its acceptances: the two rules differ in
+both directions.
 
 A quoted string may contain `@` and `.`, so `"a@b"@example.com` is one address.
 
 ## Where Go is more permissive
 
-Go accepts two forms that PHP rejects:
+PHP's lexer cannot handle a quoted string that does not end the local part, and it has a bug with
+long domain labels. Go follows the RFC in both, so it accepts these forms that PHP rejects:
 
-- A valid 63-byte domain label that follows another label, such as `user@<63 a's>.<63 a's>.com`. PHP's
-  validator rejects it because of a bug,
+- A quoted string anywhere among the atoms, so long as it starts one: `"a".b`, `"a".b."c"`.
+- A quoted string right before the `@`: `"a"."b"`, `a."b".c`.
+
+(These are local parts; the documentation site publishes no full address.) Each was checked against
+PHP 8.5.12 and refused there.
+
+- A quoted string ending in an escaped backslash, `"a\\"@example.com`.
+- A 63-byte domain label that follows another label, or that ends the domain after a dot, such as
+  `user@<63 a's>.<63 a's>.com`. PHP's validator rejects it because of a bug,
   [egulias/EmailValidator#417](https://github.com/egulias/EmailValidator/issues/417). A single 63-byte
-  label works in both.
-- A quoted local part ending in an escaped backslash, `"a\\"@example.com`. RFC 5322 allows it; PHP's
-  lexer rejects it.
+  label as the whole domain works in both.
 
 ## Before hashing
 
