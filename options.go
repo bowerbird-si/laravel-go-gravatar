@@ -180,7 +180,7 @@ func HTTPClient(d Doer) Option {
 func Timeout(d time.Duration) Option {
 	return Option{apply: func(cfg *config) error {
 		if d < 0 {
-			return fmt.Errorf("%w: negative timeout %s", ErrInvalidOption, d)
+			return fmt.Errorf("%w: negative timeout", ErrInvalidOption)
 		}
 		cfg.timeout = d
 		return nil
