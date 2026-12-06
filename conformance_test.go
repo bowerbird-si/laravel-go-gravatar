@@ -272,6 +272,21 @@ func assertPHP(t *testing.T, php phpResult, got outcome, in fixtureInput) {
 		if got.err == nil {
 			t.Fatalf("PHP threw %s, this port gave %s", php.ErrorClass, got.describe())
 		}
+		// The error is the one the difference calls for: PHP's TypeError for
+		// a missing group is an unknown group here, and its
+		// InvalidEmailException is an invalid address.
+		switch php.ErrorClass {
+		case "TypeError":
+			if !errors.Is(got.err, ErrUnknownGroup) {
+				t.Fatalf("PHP threw TypeError for the group, this port returned %v, want ErrUnknownGroup", got.err)
+			}
+		case `Creativeorange\Gravatar\Exceptions\InvalidEmailException`:
+			if !errors.Is(got.err, ErrInvalidEmail) {
+				t.Fatalf("PHP rejected the address, this port returned %v, want ErrInvalidEmail", got.err)
+			}
+		default:
+			t.Fatalf("PHP threw %s, which this runner does not know how to compare", php.ErrorClass)
+		}
 		return
 	}
 	if got.err != nil {
@@ -393,13 +408,10 @@ func call(t *testing.T, in fixtureInput, caseConfig json.RawMessage, base *Grava
 	if in.Group != nil && *in.Group != "default" {
 		// null selects the default group, as it does in PHP. Any other name
 		// has to be a configured group, and "" is not one: PHP throws for it.
-		// A name that is not a plain key, such as one with a space or a dot,
-		// is refused here: PHP reads it through Laravel's dot notation and so
-		// resolves "profile.thumbnail" into a nested array. This port's groups
-		// are a flat map, and ValidGroupName is the rule for their names.
-		if err := ValidGroupName(*in.Group); err != nil {
-			return outcome{err: err}
-		}
+		// This is a lookup, as laravelgravatar.Group does it, not a
+		// registration. A name that is not a configured group is unknown,
+		// whatever its shape: a name with a space or a dot could not have
+		// been registered with ValidGroupName, so no group answers to it.
 		groupRaw, ok := config[*in.Group]
 		if !ok {
 			return outcome{err: unknownGroup(*in.Group)}
@@ -454,6 +466,19 @@ func configured(in fixtureInput, caseConfig json.RawMessage, base *Gravatar) (ma
 	config := map[string]json.RawMessage{}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &config); err != nil {
+			return nil, Gravatar{}, err
+		}
+	}
+	// The configuration is applied the way laravelgravatar.Register applies
+	// it: every group name is checked when it is defined, and a name that
+	// fails refuses the whole configuration before anything is looked up. So
+	// a group called "small avatar" or "literal.dot" is never defined here,
+	// although PHP can hold such a key.
+	for name := range config {
+		if name == "default" {
+			continue // the built-in group, not a registered one
+		}
+		if err := ValidGroupName(name); err != nil {
 			return nil, Gravatar{}, err
 		}
 	}

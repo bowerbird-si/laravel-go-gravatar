@@ -474,3 +474,79 @@ func TestGroupNamesAreNotEchoed(t *testing.T) {
 		}
 	}
 }
+
+// TestPartialSettingsKeepTheDefaults checks what an application sees when it
+// sets one setting: the others keep their built-in defaults. PHP is coarser.
+// Its provider replaces the shipped `default` group with the published one
+// whole, so a key the file leaves out is absent there, while Go fills in the
+// default for every setting the application does not give.
+func TestPartialSettingsKeepTheDefaults(t *testing.T) {
+	pkg, err := laravelgravatar.New(gravatar.Size(100))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	client := laraveltest.New(t,
+		laravel.Options{Packages: []laravel.Package{pkg}, Routes: routes()},
+		laraveltest.Env(map[string]string{"GRAVATAR_SIZE": "64"}), // overridden by New
+	)
+	// size is the application's; fallback, rating and extension are the defaults.
+	client.Get("/url").AssertOK().AssertSee(".jpg?s=100&d=mp&r=g")
+
+	// The same through an environment variable alone.
+	pkg, _ = laravelgravatar.New()
+	client = laraveltest.New(t,
+		laravel.Options{Packages: []laravel.Package{pkg}, Routes: routes()},
+		laraveltest.Env(map[string]string{"GRAVATAR_FALLBACK": "retro"}),
+	)
+	client.Get("/url").AssertOK().AssertSee(".jpg?s=80&d=retro&r=g")
+
+	// A boolean variable takes true, false, 1, 0, yes, no, on and off, and
+	// nothing else. Both booleans are checked.
+	for name, value := range map[string]string{
+		"GRAVATAR_SECURE": "true", "GRAVATAR_FORCE_DEFAULT": "1",
+	} {
+		pkg, _ = laravelgravatar.New()
+		vars := map[string]string{name: value}
+		client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{pkg}, Routes: routes()}, laraveltest.Env(vars))
+		if name == "GRAVATAR_SECURE" {
+			client.Get("/url").AssertOK().AssertSee("https://secure.gravatar.com/avatar/")
+		} else {
+			client.Get("/url").AssertOK().AssertSee("forcedefault=y")
+		}
+	}
+	for name, value := range map[string]string{
+		"GRAVATAR_SECURE": "yes", "GRAVATAR_FORCE_DEFAULT": "on",
+	} {
+		pkg, _ = laravelgravatar.New()
+		client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{pkg}, Routes: routes()}, laraveltest.Env(map[string]string{name: value}))
+		if name == "GRAVATAR_SECURE" {
+			client.Get("/url").AssertOK().AssertSee("https://secure.gravatar.com/avatar/")
+		} else {
+			client.Get("/url").AssertOK().AssertSee("forcedefault=y")
+		}
+	}
+	for name, value := range map[string]string{
+		"GRAVATAR_SECURE": "off", "GRAVATAR_FORCE_DEFAULT": "no",
+	} {
+		pkg, _ = laravelgravatar.New()
+		client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{pkg}, Routes: routes()}, laraveltest.Env(map[string]string{name: value}))
+		if name == "GRAVATAR_SECURE" {
+			client.Get("/url").AssertOK().AssertSee("https://www.gravatar.com/avatar/")
+		} else if body := client.Get("/url").AssertOK().Body; strings.Contains(body, "forcedefault") {
+			t.Errorf("GRAVATAR_FORCE_DEFAULT=%s turned forcedefault on: %q", value, body)
+		}
+	}
+	// And a value that is not a boolean fails startup.
+	for name, value := range map[string]string{"GRAVATAR_SECURE": "maybe", "GRAVATAR_FORCE_DEFAULT": "2"} {
+		app, err := laravel.New(laravel.Options{
+			Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "APP_ENV": "testing", "APP_URL": "http://localhost", name: value}),
+			Packages: []laravel.Package{laravelgravatar.Package{}},
+		})
+		if app != nil {
+			_ = app.Close()
+		}
+		if !errors.Is(err, gravatar.ErrInvalidOption) {
+			t.Errorf("%s=%s: err = %v, want ErrInvalidOption", name, value, err)
+		}
+	}
+}
