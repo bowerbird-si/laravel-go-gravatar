@@ -248,6 +248,12 @@ the app at startup with `ErrInvalidOption`.
 29 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
+<!-- kit:related -->
+## Related packages
+
+- [`laravel-rust-gravatar`](https://github.com/bowerbird-si/laravel-rust-gravatar) ([docs](https://oss.bowerbird.si/gravatar/)): the Rust version of this package.
+<!-- /kit:related -->
+
 ## Contributing
 
 Contributions of every size are welcome: bug reports, failing test cases, docs fixes and features.
