@@ -1208,13 +1208,10 @@
     {
       "case": "urls.json#url-group-dotted-name",
       "ability": "gravatar.get.group.names",
-      "reason": "PHP finds a group with config('gravatar.' . $name), so a dotted name reaches a nested key. Both ports refuse a dot in a group name, at different points: the Rust harness can define the outer group `profile`, so looking `profile.thumbnail` up is Error::UnknownGroup; Go refuses the name while it reads the configuration, with ErrInvalidGroupName.",
+      "reason": "PHP finds a group with config('gravatar.' . $name), so a dotted name reaches a nested key. Both ports refuse a dot in a group name where it is added, so no group is ever registered under `profile.thumbnail`: looking it up is Error::UnknownGroup in Rust and ErrUnknownGroup in Go.",
       "php": "builds the URL of the nested key with s=40&d=mp&r=g",
-      "rust": {
+      "port": {
         "error": "unknown-group"
-      },
-      "go": {
-        "error": "invalid-group-name"
       }
     },
     {

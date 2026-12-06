@@ -14,7 +14,7 @@ url = "https://github.com/brainpink/gravatar"
 # There is no [environment] or [regenerate] here: the follower inherits both from the owner.
 [fixtures]
 count = 404
-source = "github.com/bowerbird-si/laravel-rust-gravatar@3ea24cc73b1c012601e1d586a6feea626da851be:conformance/fixtures"
+source = "github.com/bowerbird-si/laravel-rust-gravatar@7de31514ff7af9db2779a6e71ec713f9d23a49de:conformance/fixtures"
 path = "testdata/conformance"
 [parity]
 level = "full"
