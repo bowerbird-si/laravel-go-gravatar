@@ -63,14 +63,19 @@ g, err := gravatar.New(gravatar.HTTPClient(&http.Client{Transport: myTransport})
 for concurrent use. Use it for a proxy, tracing, or a test double. With `BaseURL` you can also point the
 request at an `httptest.Server`.
 
-`Exists` makes one attempt and does not follow redirects or retry on its own. Go's transport can still
-send a `HEAD` request again when a keep-alive connection was closed before the request was written, which
-is safe for a request that changes nothing. A client you supply with `HTTPClient` keeps its own redirect
-and retry policy.
+`Exists` makes one attempt: it does not follow redirects and has no retry of its own. Go's transport
+can still send the `HEAD` again on its own, when a connection it was reusing turns out to be closed.
+That happens when the request was not written, or when the server closed the connection before any
+part of an answer arrived. It is safe for a request that changes nothing, but it means one call can put
+two requests on the wire. A client you supply with `HTTPClient` keeps its own redirect and retry policy.
 
-Under Laravel for Go, `laravelgravatar` sends the request through the application's HTTP client, with
-redirects and retries off and without the application's headers, query parameters or hooks; see
-[Laravel for Go](laravel.md#testing-exists).
+The time limit is cooperative. `Exists` cancels its request when the deadline passes, which stops the
+built-in client at the next block on the network. It cannot preempt a hook or a client you supplied
+that ignores its context. `Timeout(0)` removes the limit.
+
+Under Laravel for Go, `laravelgravatar` sends the probe with the package's own client. It does not use
+the application's HTTP client, so the application's global headers, query parameters and hooks never
+reach Gravatar. To test it, supply a client; see [Laravel for Go](laravel.md#testing-exists).
 
 ## How PHP differs
 

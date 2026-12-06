@@ -111,9 +111,9 @@ Each item is a `diverged` row in [`parity.toml`](parity.toml), checked against P
 - **Transport.** PHP's `exists()` uses `@get_headers()`: a `GET` that follows redirects and waits up to
   PHP's `default_socket_timeout`, 60 seconds by default, and a network failure returns the same `false`
   as a missing avatar. Go makes a `HEAD` request with a 5 second default limit and redirects disabled,
-  and returns an error for a failed request. It makes one attempt, but Go's transport can send a `HEAD`
-  again when a connection failed before the request was written. A client you supply with `HTTPClient`
-  keeps its own redirect and retry policy.
+  and returns an error for a failed request. It makes one attempt, but Go's transport can send the
+  `HEAD` again when a connection it was reusing turns out to be closed. A client you supply with
+  `HTTPClient` keeps its own redirect and retry policy.
 - **Status.** PHP searches the first status line for the text `200` and returns its offset, so a `5200`
   counts as found and a `500` as missing. Go returns `(true, nil)` for 200, `(false, nil)` for 404, and
   `ErrUnexpectedStatus` for any other status.
@@ -175,6 +175,9 @@ whitespace fails validation in both.
   `config/gravatar.php` array. A `gravatar` view function replaces the facade in templates.
 - **No shared instance.** PHP's provider registers one `Gravatar` that every call shares. Go hands out
   immutable values, so no request can change what another one sees.
+- **The probe is isolated.** `laravelgravatar.Exists` does not use the application's HTTP client, so a
+  global `Authorization` header, query parameters or hooks configured for the application's own API
+  calls never reach Gravatar. Pass `gravatar.HTTPClient` to route the probe, or to test it.
 
 ### Only in Go
 

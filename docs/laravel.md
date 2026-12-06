@@ -123,30 +123,40 @@ the handler and pass the result in the view data.
 
 ## Testing Exists
 
-`Exists` sends its request through the application's HTTP client, `go.laravel.com/httpclient`, with
-redirects and retries off. `httpclienttest` fakes answer it, so tests don't reach Gravatar:
+`Exists` does not use the application's HTTP client. That client carries the application's own
+settings, a global `Authorization` header, query parameters and hooks, and none of them may reach
+Gravatar. So `httpclienttest` fakes do not intercept the probe: it is sent by the package's own client.
+
+To test code that calls `Exists`, give the package a client of your own with `gravatar.HTTPClient`.
+It takes any type with a `Do(*http.Request) (*http.Response, error)` method, so a small stand-in is
+enough:
 
 ```go
-client := laraveltest.New(t, laravel.Options{
-	Packages: []laravel.Package{pkg},
-	Routes:   routes,
-})
+// answers records each request and answers with the next status it was given.
+type answers struct {
+	statuses []int
+	sent     []*http.Request
+}
 
-fake := httpclienttest.New(client).
-	PreventStrayRequests().
-	Respond("https://secure.gravatar.com/avatar/"+knownHash+"*", httpclienttest.Status(http.StatusOK)).
-	Respond("https://secure.gravatar.com/avatar/*", httpclienttest.Status(http.StatusNotFound))
+func (a *answers) Do(req *http.Request) (*http.Response, error) {
+	a.sent = append(a.sent, req)
+	status := a.statuses[min(len(a.sent)-1, len(a.statuses)-1)]
+	return &http.Response{StatusCode: status, Header: http.Header{}, Body: http.NoBody, Request: req}, nil
+}
 
-// … request a route that calls laravelgravatar.Exists …
-
-fake.AssertSent(func(req *httpclienttest.Request) bool {
-	return req.Method == http.MethodHead
-})
+probe := &answers{statuses: []int{http.StatusOK, http.StatusNotFound}}
+pkg, err := laravelgravatar.New(gravatar.Secure(true), gravatar.HTTPClient(probe))
 ```
+
+Then assert on `probe.sent`: the method is `HEAD`, the URL ends in `?s=80&d=404&r=g`, and there is one
+request per call. The package's own tests do this in `laravelgravatar_test.go`.
 
 Set `GRAVATAR_*` variables in a test with `laraveltest.Env(map[string]string{…})`.
 
-The application's HTTP client logs and traces keep the request path, which contains the address's
-hash, even when query parameters are redacted.
+`HTTPClient` is also how an application routes the probe through a proxy. A client you supply sets its
+own redirect and retry policy, and should disable redirects as the package's own client does.
+
+What is logged: the package writes nothing. The request URL contains the hash of the address, so a
+client you supply that logs its requests records that hash.
 
 Next: [Migrating from PHP](migrating-from-php.md).
