@@ -356,16 +356,6 @@ func FuzzValidGroupName(f *testing.F) {
 	})
 }
 
-// isHex reports whether s is made of hexadecimal digits only.
-func isHex(s string) bool {
-	for i := range len(s) {
-		if c := s[i]; !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-			return false
-		}
-	}
-	return s != ""
-}
-
 // Hosts the rule must accept and must refuse, so that a validator that
 // refused everything or accepted anything would fail.
 var (
