@@ -41,18 +41,23 @@ does, but does not defend against an operator who configures a hostile one.
   No error contains the address: `ErrInvalidEmail` has no detail, and every other error is built from
   the option's kind, not its value where the value can be an address
   (`gravatar_test.go::TestInvalidEmailError`).
-- **No hash in a returned error.** A transport's error message can contain the request URL and so the
-  hash. `Exists` replaces it with one of three request errors that keep only the context's cause.
-  This holds for the built-in client, for a client the application supplies, and through the Laravel
-  adapter (`gravatar_test.go::TestExistsTimeoutAndDeadline`,
+- **No caller-supplied string in a returned error.** The email address and its hash occur only in
+  the avatar URL. `ErrInvalidEmail` has no detail. `Exists` replaces a transport's error, whose message
+  can contain the request URL and so the hash, with one of three request errors that keep only the
+  context's cause. No option error quotes the value it rejected, because any string can be passed as a
+  rating, an extension, a port or a group name, including a hash, and an error ends up in a log.
+  (`gravatar_test.go::TestInvalidEmailError`, `options_test.go::TestErrorsCarryNoCallerString`,
+  `options_test.go::TestRequestErrorCategories`,
   `laravelgravatar/laravelgravatar_test.go::TestRequestErrorsCarryNoDigest`).
-- **No application credentials reach Gravatar.** The Laravel adapter sends through the application's
-  HTTP client, which carries its global headers, query parameters and hooks. A hook that runs last
-  resets the request to the probe this package built, so the destination, the query and the headers are
-  exactly those of the probe (`laravelgravatar/laravelgravatar_test.go::TestProbeCarriesNothingFromTheApplication`).
-  One limit: an application hook still runs before that, and can observe the request it was called
-  with. It can no longer change what is sent. The framework has no option to skip inherited settings;
-  see "Known gaps".
+- **No application credentials reach Gravatar.** Under Laravel for Go the probe does not use the
+  application's HTTP client. That client carries the application's global `Authorization` header, query
+  parameters, a base URL and hooks, and the framework offers no way to send through it without them. A
+  first fix reset the request in a hook registered last; a review showed that the application's own
+  hooks run before it, so one could change the method, attach a body, or rewrite the status through an
+  `AfterResponse` hook. The probe is now sent by the package's own client, and a loopback server sees
+  one `HEAD` with the package's query and nothing else, with all of those settings configured
+  (`laravelgravatar/laravelgravatar_test.go::TestProbeCarriesNothingFromTheApplication`). The test seam
+  is `gravatar.HTTPClient`; see "Known gaps" for what a supplied client can still do.
 - **Nothing from a request is echoed in an error.** A group name can come from a template. No error
   repeats it, so a crafted name cannot put attacker-chosen text, such as a hash, into a log
   (`laravelgravatar/laravelgravatar_test.go::TestGroupNamesAreNotEchoed`). An invalid `GRAVATAR_*`
@@ -65,46 +70,69 @@ does, but does not defend against an operator who configures a hostile one.
   no whitespace, control character or backslash, and ASCII bytes only, so a space cannot end the value
   and start a parameter. A query string is encoded with PHP's escaping
   (`gravatar_test.go::TestInvalidOptions`, `gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding`).
-- **The base URL cannot carry data or a fragment.** It may not contain user information, a query, a
-  fragment or an opaque form, and its scheme is http or https (`options_test.go::TestOptionErrorSentinels`).
-- **A redirect is not followed.** The built-in client and the Laravel adapter disable redirects, so a
-  3xx answer is `ErrUnexpectedStatus` and the redirect target gets no request
+- **The base URL cannot carry data.** It may not contain user information, a query, a fragment or an
+  opaque form; its scheme is http or https; and its path is a plain ASCII prefix with no percent-escape,
+  so the hash is always a path segment of its own and nothing in it is rewritten on the way out
+  (`options_test.go::TestOptionErrorSentinels`, `FuzzBaseURL`).
+- **A redirect is not followed.** The package's client disables redirects, so a 3xx answer is
+  `ErrUnexpectedStatus` and the redirect target gets no request
   (`gravatar_test.go::TestExistsResponsesAndSequences`,
-  `laravelgravatar/laravelgravatar_test.go::TestExistsRedirectDisabledAndDeadline`). A client supplied
-  with `HTTPClient` keeps its own policy; the option's documentation says so.
-- **The probe changes nothing.** `Exists` sends `HEAD`, with `d=404` and no `forcedefault`. It makes one
-  attempt and does not retry on its own, so a failing host cannot multiply requests
-  (`gravatar_test.go::TestExistsResponsesAndSequences`).
-- **A probe is bounded in time.** Five seconds by default, or `Timeout`, and never later than the
-  caller's own deadline (`gravatar_test.go::TestExistsTimeoutAndDeadline`). The response body is drained
-  through a 4 KiB limit and closed, so a hostile peer cannot hold a connection open with a body.
+  `laravelgravatar/laravelgravatar_test.go::TestExistsRedirectDisabledAndDeadline`). This covers the
+  existence probe only: Gravatar fetches a URL fallback itself, outside the package's control. A client
+  supplied with `HTTPClient` keeps its own policy; the option's documentation says so.
+- **The probe changes nothing and does not multiply.** `Exists` sends `HEAD`, with `d=404` and no
+  `forcedefault`. It makes one attempt and has no retry of its own, so a failing host cannot multiply
+  requests (`gravatar_test.go::TestExistsResponsesAndSequences`). One attempt is not always one request
+  on the wire: Go's transport can send the `HEAD` again when a connection it was reusing turns out to be
+  closed, which is safe for a request that changes nothing.
+- **A probe is bounded in time, cooperatively.** Five seconds by default, or `Timeout`, and never later
+  than the caller's own deadline (`gravatar_test.go::TestExistsTimeoutAndDeadline`). The limit works by
+  cancelling the request, which stops the built-in client at its next network operation. It cannot
+  preempt a client supplied with `HTTPClient` that ignores its context, and `Timeout(0)` removes it.
+  The response body is drained through a 4 KiB limit and closed. That is a cap on bytes read, not on
+  time: a peer that sends nothing holds the connection until the deadline ends the request.
 - **Malformed input is refused.** The email rule is a parser of untrusted input and has a fuzz target
   with a committed corpus (`FuzzValidEmail`). The fallback URL and base URL checks are parsers of
-  configuration and are fuzzed the same way (`FuzzFallbackURL`, `FuzzBaseURL`), so a malformed value
-  cannot panic or be accepted partly. Group names are checked byte by byte (`FuzzValidGroupName`).
+  configuration and are fuzzed the same way (`FuzzFallbackURL`, `FuzzBaseURL`), and so is the group
+  name rule (`FuzzValidGroupName`). A clean run is evidence that no input panics or breaks the
+  invariant each target asserts; it is not a proof that the validation is complete.
 - **The values are immutable.** A `Gravatar` value cannot change after it is built and is safe to use
   from many goroutines at once, so one request cannot alter what another sends
   (`gravatar_test.go::TestConcurrencySafety`, `gravatar_test.go::TestOptionsAndWithImmutability`).
 
 ## What is logged
 
-The package writes no log lines and has no telemetry. Two things reach the *application's* logs through
-the framework, and the documentation says so:
+The package writes no log lines and has no telemetry. What can reach the *application's* logs:
 
-- Laravel's HTTP client logs and traces each request's path, which contains the hash.
 - An application that logs the error from `Exists` gets the category and, for a timeout or
-  cancellation, the context's cause. It never gets the hash or the address.
+  cancellation, the context's cause. It never gets the hash or the address. The same holds for every
+  option error: none quotes the value it rejected.
+- A client supplied with `HTTPClient` sees the request URL, which contains the hash. What it records is
+  the application's choice; the package's own client records nothing.
+- Laravel's HTTP client logs and traces the path of each request sent through it. The probe is not, so
+  the hash reaches those lines only through a request the application makes itself.
 
 ## Known gaps
 
 - **`BaseURL` chooses the destination and may point at an internal address.** This is by design: the
   option exists for a mirror or a test server. The package treats it as trusted configuration and
   documents that it must be set by the application, never from a request.
-- **An application's `BeforeSending` hook runs for the probe.** The adapter strips what it adds, but a
-  hook with a side effect of its own still runs. The framework offers no way to send through the
-  application's transport without its hooks.
-- **A supplied `HTTPClient` sets its own policy.** It can follow redirects or retry. The option's
-  documentation says so, and the three request errors still keep the hash out of what it returns.
+- **A supplied `HTTPClient` sets its own policy and sees the request.** It can follow redirects or
+  retry, so the one-attempt and no-redirect controls do not hold for it. It receives the full request
+  URL, which contains the hash, so a client that logs its requests records that hash. The three
+  request errors still keep the hash out of what `Exists` returns. The option's documentation says so.
+- **A path can hold configuration data.** The path of a base URL or of a fallback URL is configuration
+  and is not inspected beyond the rule that it may hold no escape, no userinfo and no forbidden
+  character. A path or query that holds a secret, if an application puts one there, is sent to
+  Gravatar; for a fallback it also becomes part of a public image URL. The validators cannot know
+  which bytes are secret.
+- **The hash is a stable identifier.** It is public by design: anyone with a candidate address can
+  hash it and compare. That is Gravatar's model, and the package does not try to change it. It only
+  keeps the hash out of places a user did not ask for.
+- **Framework logging under Laravel for Go.** The package writes no log lines. Laravel's HTTP client
+  logs and traces each request's path, which contains the hash, for any request that goes through it.
+  The probe no longer does, so the hash reaches those logs only if the application sends it there
+  itself.
 
 ## Release evidence
 

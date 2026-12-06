@@ -175,6 +175,10 @@ whitespace fails validation in both.
   `config/gravatar.php` array. A `gravatar` view function replaces the facade in templates.
 - **No shared instance.** PHP's provider registers one `Gravatar` that every call shares. Go hands out
   immutable values, so no request can change what another one sees.
+- **Group names are plain identifiers.** PHP finds a group with `config('gravatar.' . $name)`, so a key
+  with a space in it works and a dotted name reaches into a nested key. Go accepts only 1 to 64 ASCII
+  letters, digits, `_` or `-`, and not `default`: `WithGroup` refuses any other name. An empty name
+  looks up no group, as PHP throws for it.
 - **The probe is isolated.** `laravelgravatar.Exists` does not use the application's HTTP client, so a
   global `Authorization` header, query parameters or hooks configured for the application's own API
   calls never reach Gravatar. Pass `gravatar.HTTPClient` to route the probe, or to test it.
