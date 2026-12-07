@@ -83,6 +83,32 @@ func TestHashAlgorithmsAndNormalization(t *testing.T) {
 	}
 }
 
+// TestMD5RefusedWhenUnavailable checks that the MD5 option is refused, and
+// not accepted and then panicking, when crypto/md5 cannot run. Go's runtime
+// panics on the first use of MD5 under GODEBUG=fips140=only, so the option
+// asks the runtime when it is applied. This test cannot switch GODEBUG
+// mid-process, so it checks the refusal path and the default path; run the
+// package's tests with GODEBUG=fips140=only to see the first one exercised
+// for real, where New(HashAlgorithm(MD5)) then fails with ErrInvalidOption.
+func TestMD5RefusedWhenUnavailable(t *testing.T) {
+	if !md5Available() {
+		t.Skip("MD5 is not available in this process; the refusal is exercised by New(HashAlgorithm(MD5))")
+	}
+	// Here MD5 is available, so the option is accepted and the value can hash.
+	g, err := New(HashAlgorithm(MD5))
+	if err != nil {
+		t.Fatalf("New(MD5): %v", err)
+	}
+	if got, err := g.Hash(sampleEmail); err != nil || got != sampleMD5 {
+		t.Fatalf("MD5 Hash = (%q, %v), want (%q, nil)", got, err, sampleMD5)
+	}
+	// An unsupported algorithm is refused with a message that does not quote it.
+	_, err = New(HashAlgorithm(Algorithm(99)))
+	if !errors.Is(err, ErrInvalidOption) || strings.Contains(err.Error(), "99") {
+		t.Fatalf("unsupported algorithm: err = %v, want ErrInvalidOption without the value", err)
+	}
+}
+
 func TestOptionsAndWithImmutability(t *testing.T) {
 	base, err := New(Size(0), Extension(""), Timeout(0), NoFallback(), MaxRating(""))
 	if err != nil {

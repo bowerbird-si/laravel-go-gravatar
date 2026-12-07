@@ -1,6 +1,7 @@
 package gravatar
 
 import (
+	"crypto/md5" //nolint:gosec // Probes whether MD5 may run; it hashes a constant.
 	"fmt"
 	"net"
 	"net/url"
@@ -148,16 +149,39 @@ func Extension(ext string) Option {
 
 // HashAlgorithm selects the hash algorithm used for the normalized email
 // address ([SHA256] by default, or [MD5] for legacy callers).
+//
+// MD5 is refused with [ErrInvalidOption] when the Go runtime does not allow
+// it, as under GODEBUG=fips140=only. The check is made here, when the option
+// is applied, so that a Gravatar built with MD5 can hash without panicking.
 func HashAlgorithm(a Algorithm) Option {
 	return Option{apply: func(cfg *config) error {
 		switch a {
-		case SHA256, MD5:
+		case SHA256:
+			cfg.algorithm = a
+			return nil
+		case MD5:
+			if !md5Available() {
+				return fmt.Errorf("%w: MD5 is not allowed by this Go runtime's FIPS settings", ErrInvalidOption)
+			}
 			cfg.algorithm = a
 			return nil
 		default:
-			return fmt.Errorf("%w: unsupported hash algorithm %d", ErrInvalidOption, a)
+			return fmt.Errorf("%w: unsupported hash algorithm", ErrInvalidOption)
 		}
 	}}
+}
+
+// md5Available reports whether crypto/md5 can run. Under
+// GODEBUG=fips140=only it panics on first use, so it is tried once on a
+// constant and the panic is recovered.
+func md5Available() (ok bool) {
+	defer func() {
+		if recover() != nil {
+			ok = false
+		}
+	}()
+	md5.Sum([]byte("gravatar"))
+	return true
 }
 
 // HTTPClient sets the [Doer] used by [Gravatar.Exists]. Nil or typed-nil
