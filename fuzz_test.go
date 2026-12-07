@@ -362,10 +362,14 @@ var (
 	mustAcceptHosts = []string{
 		"example.com", "www.gravatar.com", "example.com.", "a.b.c", "api2.example.com", "s3.amazonaws.com",
 		"xn--e28h", "xn--bcher-kva.example", "192.168.0.1", "127.0.0.1", "[::1]", "[2001:db8::1]", "[::1]:8080",
-		"c0a8", "abc", "d", "c", "1example", "example1", "x7f", "ff", "7f", "0x",
+		"c0a8", "abc", "d", "c", "1example", "example1", "x7f", "ff", "7f",
+		// Names that only look numeric: no parser reads them as an address.
+		"deadbeef", "7f000001", "c0a80001", "x7f000001", "abc123", "example.0xg", "0y7",
 	}
 	mustRefuseHosts = []string{
-		"0x7f000001", "0X7F000001", "0x7f.0.0.1", "0xC0A80001", "7f000001", "deadbeef", "0x7f.1",
+		"0x7f000001", "0X7F000001", "0x7f.0.0.1", "0xC0A80001", "0x7f.1",
+		// "0x" with no digits after it is 0.0.0.0 to a browser.
+		"0x", "0X", "0x.", "example.0x", "www.0X",
 		"999.999.999.999", "256.1.1.1", "01.2.3.4", "1.2.3.4.5", "example.com:0", "example.com:65536",
 		"example.com:abc", "example.com:", "-example.com", "example-.com", "exa_mple.com", ".example.com",
 		"example..com", "example.com..", "", "exa mple.com", "example.com\n", "[::1%eth0]",
@@ -455,7 +459,7 @@ func FuzzHostPort(f *testing.F) {
 					hostOK = false
 				}
 			}
-			if hostOK && isNumericSpelling(name) {
+			if hostOK && whatwgEndsInNumber(name) {
 				hostOK = false
 			}
 		}
@@ -468,21 +472,59 @@ func FuzzHostPort(f *testing.F) {
 	})
 }
 
-// isNumericSpelling reports whether host is an address in a notation other
-// than dotted decimal, or its last label is a number.
-func isNumericSpelling(host string) bool {
-	host = strings.TrimSuffix(host, ".")
-	if net.ParseIP(host) != nil {
-		return false // a canonical address is accepted
+// whatwgEndsInNumber is the URL standard's "ends in a number" checker,
+// written here from the specification and sharing no code with the
+// validator. It is what makes a browser turn a host into an IPv4 address.
+//
+//	Let parts be the result of strictly splitting input on ".".
+//	If the last item in parts is the empty string, remove the last item.
+//	Let last be the last item in parts.
+//	If last is not the empty string and contains only ASCII digits, return true.
+//	If parsing last as an IPv4 number does not return failure, return true.
+//	Return false.
+//
+// An IPv4 number without a "0x" prefix is digits in radix 8 or 10, so the
+// second step adds one case to the first: "0x" or "0X" and then zero or more
+// hexadecimal digits. The specification notes the same equivalence.
+func whatwgEndsInNumber(host string) bool {
+	parts := strings.Split(host, ".")
+	if n := len(parts); n > 0 && parts[n-1] == "" {
+		parts = parts[:n-1]
 	}
-	last := host
-	if i := strings.LastIndexByte(host, '.'); i >= 0 {
-		last = host[i+1:]
+	if len(parts) == 0 {
+		return false
 	}
-	return isNumericLabel(last) || isAll(last, isDecDigit)
+	last := parts[len(parts)-1]
+	if onlyDecimal(last) {
+		return true
+	}
+	for _, prefix := range []string{"0x", "0X"} {
+		if rest, ok := strings.CutPrefix(last, prefix); ok && onlyHexDigits(rest) {
+			return true
+		}
+	}
+	return false
+}
+
+func onlyDecimal(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
+}
+
+func onlyHexDigits(s string) bool {
+	return strings.Trim(s, "0123456789abcdefABCDEF") == ""
 }
 
 func isDecDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+// isAll is this file's own, so the oracle shares no helper with the validator.
+func isAll(s string, ok func(byte) bool) bool {
+	for i := range len(s) {
+		if !ok(s[i]) {
+			return false
+		}
+	}
+	return s != ""
+}
 
 // hostPortOK applies the package's rule to a host, or a host and port.
 func hostPortOK(hostport string) error {

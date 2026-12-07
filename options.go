@@ -369,12 +369,18 @@ func validateHostPort(parsed *url.URL, invalid error) error {
 //
 // A DNS name is dot-separated ASCII labels of letters, digits and hyphens,
 // none starting or ending with a hyphen, at most 63 bytes each and 253 in
-// all. A trailing dot, the fully qualified form, is allowed. The last label
-// must not be a number in any spelling a resolver or a browser would read as
-// an address: all decimal digits (999.999.999.999), or hexadecimal such as
-// 0x7f000001, which is loopback in another notation. Such a host is refused
-// rather than passed on as a name, since different readers disagree on what
-// it addresses.
+// all. A trailing dot, the fully qualified form, is allowed.
+//
+// The name must not end in a number: the WHATWG URL standard's host parser
+// turns any such host into an IPv4 address, so a browser would read
+// "0x7f000001" or "2130706433" as loopback while a resolver that follows
+// the DNS reads it as a name. Two readers would not agree on what the host
+// addresses, so it is refused. The rule is the standard's own "ends in a
+// number" checker, which asks only about the last label: all decimal digits
+// ("2130706433", "0177.0.0.1"), or "0x" or "0X" followed by zero or more
+// hexadecimal digits ("0x7f000001", and "0x" alone, which is 0.0.0.0).
+// Nothing else is a number to it, so "deadbeef" and "7f000001" are names and
+// are accepted, as they are by every parser.
 func validURLHost(host string) bool {
 	host = strings.TrimSuffix(host, ".")
 	if host == "" || len(host) > 253 {
@@ -391,7 +397,7 @@ func validURLHost(host string) bool {
 			}
 		}
 	}
-	return !isNumericLabel(labels[len(labels)-1])
+	return !endsInNumber(labels[len(labels)-1])
 }
 
 // isHostByte reports whether c may appear in a DNS label.
@@ -399,32 +405,34 @@ func isHostByte(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
 }
 
-// isNumericLabel reports whether label is a number in a spelling that could
-// be read as an address: all decimal digits, a 0x hexadecimal form, or all
-// hexadecimal digits long enough to be one. A single letter of a name, such
-// as "c" or "d", is not treated as a number on its own.
-func isNumericLabel(label string) bool {
-	if label == "" {
+// endsInNumber reports whether the last label of a host makes the WHATWG URL
+// standard read the whole host as an IPv4 address: a label of ASCII digits
+// only, or "0x" or "0X" followed by zero or more hexadecimal digits.
+func endsInNumber(last string) bool {
+	if last == "" {
 		return false
 	}
-	if len(label) > 2 && (label[0] == '0' || label[0] == 'X' || label[0] == 'x') &&
-		(label[1] == 'x' || label[1] == 'X') {
-		return isAll(label[2:], isHexDigit)
+	digits := true
+	for i := range len(last) {
+		if c := last[i]; c < '0' || c > '9' {
+			digits = false
+			break
+		}
 	}
-	if isAll(label, func(c byte) bool { return c >= '0' && c <= '9' }) {
+	if digits {
 		return true
 	}
-	// A run of eight hexadecimal digits is a 32-bit address.
-	return len(label) == 8 && isAll(label, isHexDigit)
-}
-
-func isAll(s string, ok func(byte) bool) bool {
-	for i := range len(s) {
-		if !ok(s[i]) {
+	// "0x" or "0X" and then zero or more hexadecimal digits: an empty rest
+	// counts, since "0x" alone is the address 0.0.0.0 to a browser.
+	if len(last) < 2 || last[0] != '0' || last[1] != 'x' && last[1] != 'X' {
+		return false
+	}
+	for i := 2; i < len(last); i++ {
+		if !isHexDigit(last[i]) {
 			return false
 		}
 	}
-	return s != ""
+	return true
 }
 
 func isHexDigit(c byte) bool {
