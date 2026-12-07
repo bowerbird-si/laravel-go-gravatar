@@ -3,6 +3,8 @@ package gravatar
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -63,16 +65,16 @@ func TestHashAlgorithmsAndNormalization(t *testing.T) {
 		t.Fatalf("unicode SHA256 = %q, want %q", unicodeHash, wantUnicode)
 	}
 
-	md5G, err := New(HashAlgorithm(MD5))
-	if err != nil {
-		t.Fatalf("New(MD5): %v", err)
-	}
-	gotMD5, err := md5G.Hash("someone@example.com")
-	if err != nil {
-		t.Fatalf("MD5 Hash: %v", err)
-	}
-	if gotMD5 != sampleMD5 {
-		t.Fatalf("MD5 = %q, want %q", gotMD5, sampleMD5)
+	// MD5 is refused when the runtime does not allow it; TestMD5RefusedWhenUnavailable
+	// covers that, so here the digest is compared only where MD5 can run.
+	if md5G, err := New(HashAlgorithm(MD5)); err == nil {
+		gotMD5, err := md5G.Hash("someone@example.com")
+		if err != nil {
+			t.Fatalf("MD5 Hash: %v", err)
+		}
+		if gotMD5 != sampleMD5 {
+			t.Fatalf("MD5 = %q, want %q", gotMD5, sampleMD5)
+		}
 	}
 
 	// Verify PHP 6-byte trim cutset helper directly.
@@ -375,6 +377,110 @@ func TestExistsResponsesAndSequences(t *testing.T) {
 		t.Fatalf("Exists(invalid email) = %v, want ErrInvalidEmail", err)
 	}
 }
+
+// TestExistsRedirectWithUnusableLocation checks a redirect whose Location
+// cannot be parsed. Go's client closes the body and returns no response with
+// the error (net/http, "failed to parse Location header"), so no status
+// reaches Exists: the result is ErrRequestFailed, and it is not a success.
+// A redirect with a usable Location is ErrUnexpectedStatus, which
+// TestExistsResponsesAndSequences checks.
+func TestExistsRedirectWithUnusableLocation(t *testing.T) {
+	for _, location := range []string{"://", "http://[::1", "%zz"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", location)
+			w.WriteHeader(http.StatusFound)
+		}))
+		g, err := (Gravatar{}).With(BaseURL(srv.URL+"/avatar"), Timeout(5*time.Second))
+		if err != nil {
+			t.Fatalf("With: %v", err)
+		}
+		ok, err := g.Exists(context.Background(), sampleEmail)
+		srv.Close()
+		if ok || !errors.Is(err, ErrRequestFailed) {
+			t.Errorf("Location %q: Exists = (%v, %v), want (false, ErrRequestFailed)", location, ok, err)
+		}
+		// The error's text is the client's own. It quotes the Location header
+		// but never the request URL, so the hash stays out of it.
+		for _, surface := range []string{err.Error(), fmt.Sprintf("%v", err), fmt.Sprintf("%+v", err)} {
+			if strings.Contains(surface, sampleSHA256) {
+				t.Errorf("Location %q: the error carries the digest: %q", location, surface)
+			}
+		}
+	}
+}
+
+// TestExistsClosesBodyOnError checks that a body is closed when a Doer
+// returns it together with an error. Go's own client never does: for a
+// redirect it cannot follow it closes the body and returns no response. A
+// supplied Doer may, so the contract for Doer is that Exists closes whatever
+// body it is given. The threat model promises that every body is closed.
+func TestExistsClosesBodyOnError(t *testing.T) {
+	var closed bool
+	g, err := (Gravatar{}).With(HTTPClient(bodyOnErrorDoer{&closed}))
+	if err != nil {
+		t.Fatalf("With: %v", err)
+	}
+	if _, err := g.Exists(context.Background(), sampleEmail); !errors.Is(err, ErrUnexpectedStatus) {
+		t.Fatalf("Exists = %v, want ErrUnexpectedStatus", err)
+	}
+	if !closed {
+		t.Error("the body returned with the error was left open")
+	}
+}
+
+// TestProbeIgnoresDefaultTransport checks that the built-in probe does not
+// use the process-wide transport. Any code can replace http.DefaultTransport;
+// a replacement must neither carry the request nor see its URL, which
+// contains the hash. The built-in client owns its transport instead.
+//
+// The transport is copied from the defaults when this package is
+// initialised, so a replacement installed by an earlier init function
+// supplies the settings. The instance is still this package's own, and
+// nothing can swap it afterwards.
+func TestProbeIgnoresDefaultTransport(t *testing.T) {
+	var hits atomic.Int32
+	old := http.DefaultTransport
+	http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		hits.Add(1)
+		return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+	})
+	defer func() { http.DefaultTransport = old }()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	g, err := (Gravatar{}).With(BaseURL(srv.URL+"/avatar"), Timeout(5*time.Second))
+	if err != nil {
+		t.Fatalf("With: %v", err)
+	}
+	ok, err := g.Exists(context.Background(), sampleEmail)
+	if !ok || err != nil {
+		t.Fatalf("Exists = (%v, %v), want (true, nil) through the package's own transport", ok, err)
+	}
+	if n := hits.Load(); n != 0 {
+		t.Fatalf("the replaced http.DefaultTransport received %d probes, want 0", n)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type bodyOnErrorDoer struct{ closed *bool }
+
+func (d bodyOnErrorDoer) Do(*http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusFound,
+		Body:       closeTrackingBody{closed: d.closed},
+	}, errors.New("net/http: failed to parse Location header")
+}
+
+type closeTrackingBody struct{ closed *bool }
+
+func (b closeTrackingBody) Read([]byte) (int, error) { return 0, io.EOF }
+
+func (b closeTrackingBody) Close() error { *b.closed = true; return nil }
 
 func TestExistsTimeoutAndDeadline(t *testing.T) {
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -218,10 +218,22 @@ const (
 	maxHeadDrainSize = 4096
 )
 
-var defaultHTTPClient = &http.Client{
-	CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
+// defaultHTTPClient sends the probe when no client is supplied. It owns its
+// transport, a copy of the standard defaults, so that a replacement of
+// http.DefaultTransport elsewhere in the process neither receives the
+// request nor sees its URL, which contains the hash. The settings are the
+// standard ones: the proxy comes from HTTP_PROXY, HTTPS_PROXY and NO_PROXY.
+// Redirects are not followed: a 3xx answer is returned to the caller.
+var defaultHTTPClient = newDefaultHTTPClient()
+
+func newDefaultHTTPClient() *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	return &http.Client{
+		Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 // Doer sends one HTTP request. *http.Client satisfies it. Implementations
@@ -359,15 +371,26 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 	req.Header.Set("User-Agent", userAgent)
 
 	resp, err := cfg.client.Do(req)
+	if resp != nil {
+		// The body is closed on every path, including an error: a client
+		// returns a response together with an error when a redirect cannot
+		// be followed, and a Doer may do the same.
+		if resp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHeadDrainSize))
+			_ = resp.Body.Close()
+		}
+		if err != nil && resp.StatusCode >= 100 && resp.StatusCode <= 599 {
+			// The server answered and the client could not use the answer,
+			// as for a redirect with an unusable Location. That is a status
+			// the probe does not accept, not a failed request.
+			return false, fmt.Errorf("%w: HTTP %d", ErrUnexpectedStatus, resp.StatusCode)
+		}
+	}
 	if err != nil {
 		return false, categorizeRequestError(err, ctx, reqCtx)
 	}
 	if resp == nil {
 		return false, fmt.Errorf("%w: nil response", ErrUnexpectedStatus)
-	}
-	if resp.Body != nil {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHeadDrainSize))
-		_ = resp.Body.Close()
 	}
 
 	switch resp.StatusCode {
