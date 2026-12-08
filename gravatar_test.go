@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/fips140"
 	"errors"
 	"fmt"
 	"io"
@@ -91,7 +92,8 @@ func TestHashAlgorithmsAndNormalization(t *testing.T) {
 // TestMD5RefusedWhenUnavailable checks that the MD5 option is refused, and
 // not accepted and then panicking, when crypto/md5 cannot run. Go's runtime
 // panics on the first use of MD5 under GODEBUG=fips140=only, so the option
-// asks the runtime when it is applied. This test cannot switch GODEBUG
+// asks the runtime when it is applied, and so does the hash itself
+// (TestMD5RefusedOutsideFIPSBypass). This test cannot switch GODEBUG
 // mid-process, so it checks the refusal path and the default path; run the
 // package's tests with GODEBUG=fips140=only to see the first one exercised
 // for real, where New(HashAlgorithm(MD5)) then fails with ErrInvalidOption.
@@ -112,6 +114,54 @@ func TestMD5RefusedWhenUnavailable(t *testing.T) {
 	if !errors.Is(err, ErrInvalidOption) || strings.Contains(err.Error(), "99") {
 		t.Fatalf("unsupported algorithm: err = %v, want ErrInvalidOption without the value", err)
 	}
+}
+
+// TestMD5RefusedOutsideFIPSBypass checks the hash, not only the option. Go's
+// FIPS 140 enforcement can be relaxed for a scope with
+// fips140.WithoutEnforcement, so a Gravatar can be built with MD5 where it is
+// allowed and then used where it is not. Each of Hash, URL and Exists must
+// return ErrInvalidOption there, and never panic. Under
+// GODEBUG=fips140=only this is the real case; without that setting the
+// bypass is a no-op and the test checks only that nothing panics.
+func TestMD5RefusedOutsideFIPSBypass(t *testing.T) {
+	var g Gravatar
+	var buildErr error
+	fips140.WithoutEnforcement(func() {
+		g, buildErr = New(HashAlgorithm(MD5))
+	})
+	if buildErr != nil {
+		// MD5 is refused even inside the bypass: nothing to use afterwards.
+		if !errors.Is(buildErr, ErrInvalidOption) {
+			t.Fatalf("New(MD5) inside the bypass: %v, want ErrInvalidOption", buildErr)
+		}
+		return
+	}
+	if md5Available() {
+		// Enforcement is off for this process, so the calls below succeed and
+		// this test can only check that they do not panic.
+		if _, err := g.Hash(sampleEmail); err != nil {
+			t.Fatalf("Hash with MD5 allowed: %v", err)
+		}
+		return
+	}
+	check := func(name string, err error, carried string) {
+		t.Helper()
+		if !errors.Is(err, ErrInvalidOption) {
+			t.Errorf("%s outside the bypass = %v, want ErrInvalidOption", name, err)
+		}
+		if err != nil && strings.Contains(err.Error()+carried, sampleMD5) {
+			t.Errorf("%s: the error carries the digest: %v %q", name, err, carried)
+		}
+	}
+	h, err := g.Hash(sampleEmail)
+	check("Hash", err, h)
+	u, err := g.URL(sampleEmail)
+	check("URL", err, u)
+	ok, err := g.Exists(context.Background(), sampleEmail)
+	if ok {
+		t.Error("Exists outside the bypass returned true")
+	}
+	check("Exists", err, "")
 }
 
 func TestOptionsAndWithImmutability(t *testing.T) {

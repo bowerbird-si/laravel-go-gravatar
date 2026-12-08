@@ -336,7 +336,11 @@ func (g Gravatar) Hash(email string) (string, error) {
 	if !validEmail(email) {
 		return "", ErrInvalidEmail
 	}
-	return hashNormalized(normalizeEmail(email), g.resolved().algorithm), nil
+	digest, err := hashNormalized(normalizeEmail(email), g.resolved().algorithm)
+	if err != nil {
+		return "", err
+	}
+	return digest, nil
 }
 
 // URL validates email and returns its Gravatar avatar URL.
@@ -351,7 +355,10 @@ func (g Gravatar) URL(email string) (string, error) {
 	if !validEmail(email) {
 		return "", ErrInvalidEmail
 	}
-	digest := hashNormalized(normalizeEmail(email), cfg.algorithm)
+	digest, err := hashNormalized(normalizeEmail(email), cfg.algorithm)
+	if err != nil {
+		return "", err
+	}
 	return buildURL(cfg, digest), nil
 }
 
@@ -359,8 +366,14 @@ func (g Gravatar) URL(email string) (string, error) {
 // HEAD request with d=404 and without forcedefault, while keeping the
 // configured maximum rating (r). A 200 status returns (true, nil); a 404
 // status returns (false, nil), which can also occur when an avatar exists but
-// exceeds the configured rating; any other status (including 3xx redirects
-// when using the built-in client) returns (false, ErrUnexpectedStatus).
+// exceeds the configured rating. Any other status returns (false,
+// ErrUnexpectedStatus) when the client returns the response. A redirect whose
+// Location cannot be parsed is ErrRequestFailed instead: Go's client follows
+// nothing and returns no response for it. A 101 Switching Protocols answer is
+// closed without being read and is ErrUnexpectedStatus.
+//
+// With the built-in client no redirect is followed. A client supplied with
+// [HTTPClient] sets its own redirect and retry policy.
 //
 // Equivalent to PHP Gravatar::exists($email).
 func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
@@ -371,7 +384,10 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 	if !validEmail(email) {
 		return false, ErrInvalidEmail
 	}
-	digest := hashNormalized(normalizeEmail(email), cfg.algorithm)
+	digest, err := hashNormalized(normalizeEmail(email), cfg.algorithm)
+	if err != nil {
+		return false, err
+	}
 
 	probeCfg := cfg
 	probeCfg.fallback = FallbackNotFound
@@ -435,14 +451,23 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 	}
 }
 
-func hashNormalized(normalized string, alg Algorithm) string {
+// hashNormalized hashes the normalized address with alg. MD5 is checked
+// here, where it is computed, and not only when the option is applied: Go's
+// FIPS 140 enforcement can be relaxed for a scope (fips140.WithoutEnforcement),
+// so a Gravatar may be built with MD5 where it is allowed and used where it
+// is not. Where the runtime refuses MD5 the result is [ErrInvalidOption],
+// and the error names neither the address nor the digest.
+func hashNormalized(normalized string, alg Algorithm) (string, error) {
 	switch alg {
 	case MD5:
+		if !md5Available() {
+			return "", fmt.Errorf("%w: MD5 is not allowed by this Go runtime's FIPS settings", ErrInvalidOption)
+		}
 		sum := md5.Sum([]byte(normalized)) //nolint:gosec // Opt-in legacy Gravatar MD5 hash.
-		return hex.EncodeToString(sum[:])
+		return hex.EncodeToString(sum[:]), nil
 	default:
 		sum := sha256.Sum256([]byte(normalized))
-		return hex.EncodeToString(sum[:])
+		return hex.EncodeToString(sum[:]), nil
 	}
 }
 
