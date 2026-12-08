@@ -1,8 +1,9 @@
 # Cookbook
 
-Each recipe is a whole job, and the code in it is the code the package's own tests run. The Laravel for
-Go recipes are one application: `TestLaravelRouteViewGroupsAndExists` in `laravelgravatar_test.go`
-sends every request shown and checks every URL.
+Each recipe is a whole job. The Laravel for Go recipes are one application, and every URL printed
+here is produced by a test that runs that application with exactly the settings shown and no
+`GRAVATAR_*` variable set: `laravelgravatar/cookbook_test.go`. If a URL on this page were wrong, that
+test would fail.
 
 ## Show an avatar in a server-rendered page
 
@@ -23,11 +24,11 @@ func main() {
 ```
 
 ```html
-<!-- resources/views/profile.tmpl -->
+<!-- resources/views/profile.html -->
 <img src="{{gravatar .Email}}">
 ```
 
-With the default settings, for the address in the README's quick start, the output is:
+With the default settings the output is:
 
 ```html
 <img src="https://www.gravatar.com/avatar/<hash>.jpg?s=80&amp;d=mp&amp;r=g">
@@ -57,8 +58,10 @@ setting.
 
 ```go
 u, err := laravelgravatar.URL(r, email, gravatar.Size(200))
-// https://secure.gravatar.com/avatar/<hash>.jpg?s=200&d=mp&r=pg
+// https://www.gravatar.com/avatar/<hash>.jpg?s=200&d=mp&r=g
 ```
+
+The host and the rating are still the default group's: only the size changed.
 
 ## Add a named group
 
@@ -66,7 +69,7 @@ A group is a set of options with a name. Define it before `Register` runs; the s
 once the application has started.
 
 ```go
-pkg, err := laravelgravatar.New(gravatar.Size(120), gravatar.Secure(true))
+pkg, err := laravelgravatar.New()
 if err != nil {
 	log.Fatal(err)
 }
@@ -76,18 +79,26 @@ if err != nil {
 }
 ```
 
-The group keeps every setting it does not change: `small` uses the secure host and the `pg` rating of
-the default group, and its own size and fallback.
+The group keeps every setting of the default group it does not change, and replaces the rest: `small`
+has the default host and rating, and its own size and fallback. Handle the lookup error before you use
+the value, because a failed lookup returns a `Gravatar` that has no settings:
 
 ```go
 g, err := laravelgravatar.Group(r, "small")
+if err != nil {
+	return web.Text("unknown-group") // the error does not repeat the name
+}
 u, err := g.URL(email)
-// https://secure.gravatar.com/avatar/<hash>.jpg?s=40&d=identicon&r=pg
+if err != nil {
+	return web.Fail(err)
+}
+// https://www.gravatar.com/avatar/<hash>.jpg?s=40&d=identicon&r=g
 ```
 
 In a template, the group is the function's second argument:
 
 ```html
+<!-- resources/views/groups.html -->
 <img src="{{gravatar .Email "small"}}">
 ```
 
@@ -116,10 +127,11 @@ default:
 
 If you want PHP's result, where every failure is `false`, treat any error as `false`.
 
-## Keep PHP's MD5 URLs
+## Keep hashes you stored as MD5
 
-PHP hashes with MD5. This port's default is SHA-256, so the same address gives a different URL. To keep
-URLs you already store, change the algorithm for the whole application:
+PHP's `creativeorange/gravatar` 1.0.26 and this port both hash with SHA-256, so the same address gives
+the same URL and there is nothing to migrate. Use MD5 only for hashes your application stored from an
+older integration that hashed with MD5. Change the algorithm for the whole application:
 
 ```sh
 GRAVATAR_HASH=md5
@@ -131,13 +143,13 @@ or for one group, in code:
 gravatar.HashAlgorithm(gravatar.MD5)
 ```
 
-Gravatar documents both algorithms. This package does not promise that it keeps serving MD5, so prefer
-SHA-256 unless you have stored hashes.
+This package does not promise that Gravatar keeps serving MD5: it served the URLs when this was last
+checked, and its documentation describes SHA-256. Prefer SHA-256 unless you have stored MD5 hashes.
 
 ## Use a mirror or a test server
 
-`BaseURL` sends the avatar request to another host. It must be an http or https URL with a path, and it
-may hold no query, fragment or percent-escape. Set it in code or in the environment, never from a
+`BaseURL` sends the avatar request to another host. It must be an http or https URL; its path may be
+left out, and it may hold no query, fragment or percent-escape. Set it in code or in the environment, never from a
 request, because it chooses where your application connects.
 
 ```go

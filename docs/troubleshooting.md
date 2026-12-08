@@ -38,8 +38,11 @@ The whole list, each case checked against PHP, is in [Email validation](email-va
 A name given to `WithGroup` is not valid.
 
 - **It is `default`.** That name belongs to the built-in group. Choose another.
-- **It is empty, longer than 64 characters, or has characters other than ASCII letters, digits, hyphens
-  and underscores.** The error says which rule; it does not repeat the name.
+- **It is longer than 64 characters, or has characters other than ASCII letters, digits, hyphens and
+  underscores.** The error says which rule; it does not repeat the name.
+
+A name that is empty is not invalid but unknown: `Group(ctx, "")` returns `ErrUnknownGroup`, while
+`Group(ctx, "default")` returns the default group.
 
 ## An option error: size, rating, extension, fallback or base URL
 
@@ -47,7 +50,8 @@ Each option has its own sentinel, `ErrInvalidSize`, `ErrInvalidRating`, `ErrInva
 `ErrInvalidFallback` and `ErrInvalidBaseURL`, and every one of them also matches `ErrInvalidOption`. No
 option error quotes the value it rejected, because a value can be anything and errors end up in logs.
 
-- **`Size(0)`** is not a size. Leave the option out to keep the default, or use a value from 1 to 2048.
+- **A size other than 0 or 1 to 2048**, such as `Size(-1)` or `Size(2049)`. `Size(0)` is valid: it
+  leaves the `s` parameter out. Leave the option out to keep the default of 80.
 - **A rating with a capital letter**, such as `MaxRating("PG")`. The four ratings are compared
   case-sensitively: `g`, `pg`, `r`, `x`.
 - **An extension with a leading dot**, such as `Extension(".png")`. Give the name alone: `png`, `jpg`,
@@ -56,7 +60,8 @@ option error quotes the value it rejected, because a value can be anything and e
   the fixed set of default images Gravatar serves; see [Fallbacks](fallbacks.md).
 - **A fallback URL without a path**, such as `https://example.com`. Add the path: `https://example.com/a.png`.
 - **A fallback URL with non-ASCII characters.** Percent-encode it first; the URL must be ASCII.
-- **A base URL with a query or a fragment.** A base URL is a host and a path prefix only.
+- **A base URL with a query or a fragment.** A base URL is a host, optionally a port, and a path
+  prefix. The path may be left out: `https://avatars.example.com` is accepted and used as `/`.
 - **A base URL with a percent-escape in its path.** Write the characters themselves.
 
 ## `Exists` returns an error where PHP returned `false`
@@ -67,7 +72,9 @@ server error, a failed request and a redirect, so an outage looks like "no avata
 
 - **`ErrRequestTimeout`**: Gravatar did not answer within the limit, 5 seconds by default. Raise it with
   `Timeout`, or treat it as "unknown" rather than as "no avatar".
-- **`ErrRequestCancelled`**: the caller's context was cancelled or its deadline passed.
+- **`ErrRequestCancelled`**: the caller's context was cancelled.
+- **`ErrRequestTimeout`**: a deadline passed: the caller's own, the `Timeout` option's, or a timeout
+  the client reported.
 - **`ErrUnexpectedStatus`**: a status other than 200 or 404. A redirect is one of these, because the
   probe follows none.
 - **`ErrRequestFailed`**: the connection failed.
@@ -93,14 +100,14 @@ has a stand-in to copy.
 A `GRAVATAR_*` value is not valid. Startup stops and the message names the variable, never its value,
 because a value can be a URL with a secret in it.
 
-- **`GRAVATAR_SIZE`**: an integer from 1 to 2048.
+- **`GRAVATAR_SIZE`**: an integer from 0 to 2048. `0` leaves the `s` parameter out.
 - **`GRAVATAR_MAX_RATING`**: `g`, `pg`, `r` or `x`.
 - **`GRAVATAR_EXTENSION`**: `jpg`, `jpeg`, `png`, `gif` or `webp`, with no leading dot.
 - **`GRAVATAR_FALLBACK`**: a default image keyword or an http(s) URL.
 - **`GRAVATAR_SECURE`, `GRAVATAR_FORCE_DEFAULT`**: `1`, `true`, `yes`, `on`, or the negative forms `0`,
   `false`, `no`, `off`, in any case.
 - **`GRAVATAR_HASH`**: `sha256` or `md5`.
-- **`GRAVATAR_BASE_URL`**: an http(s) URL with a path, and no query or fragment.
+- **`GRAVATAR_BASE_URL`**: an http(s) URL with no query or fragment. The path may be left out.
 - **`GRAVATAR_TIMEOUT`**: a Go duration such as `2s` or `500ms`; `0` turns the limit off.
 
 ## The URL shows a different avatar from PHP's

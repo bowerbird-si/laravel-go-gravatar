@@ -1,0 +1,199 @@
+package laravelgravatar_test
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/bowerbird-si/laravel-go-gravatar"
+	"github.com/bowerbird-si/laravel-go-gravatar/laravelgravatar"
+	"go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+)
+
+// The cookbook prints a URL beside each recipe. This test runs each recipe
+// with exactly the settings the page shows, with no environment variable, and
+// asserts the URL the page prints. If one drifts, the page or the test is
+// wrong, and either way a reader was about to be misled.
+//
+// It is one application: the recipes build on each other, as in the page.
+func cookbookRoutes(slowBase string) laravel.Routes {
+	return laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
+		// "Show an avatar in a server-rendered page"
+		route.Get("/profile", func(_ *web.Request) *web.Response {
+			return web.View("profile", map[string]any{"Email": sampleEmail})
+		})
+		// The group recipe's template
+		route.Get("/groups", func(_ *web.Request) *web.Response {
+			return web.View("groups", map[string]any{"Email": sampleEmail})
+		})
+		// "Build a URL in a handler"
+		route.Get("/avatar", func(r *web.Request) *web.Response {
+			u, err := laravelgravatar.From(r).URL(r.URL.Query().Get("email"))
+			if err != nil {
+				return web.Text("") // an invalid address: show your own placeholder
+			}
+			return web.Redirect(u)
+		})
+		// "Change a setting for one URL"
+		route.Get("/inline", func(r *web.Request) *web.Response {
+			u, err := laravelgravatar.URL(r, sampleEmail, gravatar.Size(200))
+			if err != nil {
+				return web.Fail(err)
+			}
+			return web.Text(u)
+		})
+		// "Add a named group": the lookup error is handled before the value is used
+		route.Get("/group", func(r *web.Request) *web.Response {
+			g, err := laravelgravatar.Group(r, r.URL.Query().Get("name"))
+			if err != nil {
+				return web.Text("unknown-group")
+			}
+			u, err := g.URL(sampleEmail)
+			if err != nil {
+				return web.Fail(err)
+			}
+			return web.Text(u)
+		})
+		// "Check whether an avatar exists"
+		route.Get("/exists", func(r *web.Request) *web.Response {
+			ok, err := laravelgravatar.Exists(r, sampleEmail)
+			switch {
+			case errors.Is(err, gravatar.ErrRequestTimeout),
+				errors.Is(err, gravatar.ErrRequestFailed):
+				return web.Text("unreachable")
+			case err != nil:
+				return web.Text("error")
+			case ok:
+				return web.Text("yes")
+			default:
+				return web.Text("no")
+			}
+		})
+		route.Get("/exists-slow", func(r *web.Request) *web.Response {
+			ok, err := laravelgravatar.Exists(r, sampleEmail, gravatar.BaseURL(slowBase))
+			switch {
+			case errors.Is(err, gravatar.ErrRequestTimeout),
+				errors.Is(err, gravatar.ErrRequestFailed):
+				return web.Text("unreachable")
+			case err != nil:
+				return web.Fail(err)
+			case ok:
+				return web.Text("yes")
+			default:
+				return web.Text("no")
+			}
+		})
+	}}
+}
+
+// Two views, as the page shows them: the first recipe names no group, and
+// the group recipe adds the name.
+func cookbookViews() fstest.MapFS {
+	return fstest.MapFS{
+		// resources/views/profile.html, as the page shows it
+		"profile.html": {Data: []byte(`<img src="{{gravatar .Email}}">`)},
+		"groups.html":  {Data: []byte(`<img src="{{gravatar .Email "small"}}">`)},
+	}
+}
+
+// TestCookbookURLs checks each URL the cookbook prints.
+func TestCookbookURLs(t *testing.T) {
+	// "Show an avatar in a server-rendered page": only the default group.
+	pkg, err := laravelgravatar.New()
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	views := cookbookViews()
+	client := laraveltest.New(t,
+		laravel.Options{Packages: []laravel.Package{pkg}, Views: views, Routes: cookbookRoutes("")},
+		laraveltest.Env(map[string]string{}), // no GRAVATAR_* variable is set
+	)
+	client.Get("/profile").AssertOK().AssertSee(
+		`<img src="https://www.gravatar.com/avatar/` + sampleSHA256 + `.jpg?s=80&amp;d=mp&amp;r=g">`)
+
+	// "Add a named group", on the same default group.
+	pkg, err = pkg.WithGroup("small", gravatar.Size(40), gravatar.Fallback(gravatar.FallbackIdenticon))
+	if err != nil {
+		t.Fatalf("WithGroup: %v", err)
+	}
+	client = laraveltest.New(t,
+		laravel.Options{Packages: []laravel.Package{pkg}, Views: views, Routes: cookbookRoutes("")},
+		laraveltest.Env(map[string]string{}),
+	)
+	// The group keeps the default group's settings it does not change: host and rating.
+	client.Get("/group?name=small").AssertOK().AssertSee(
+		"https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=40&d=identicon&r=g")
+	client.Get("/groups").AssertOK().AssertSee(
+		`<img src="https://www.gravatar.com/avatar/` + sampleSHA256 + `.jpg?s=40&amp;d=identicon&amp;r=g">`)
+	client.Get("/profile").AssertOK().AssertSee(
+		`<img src="https://www.gravatar.com/avatar/` + sampleSHA256 + `.jpg?s=80&amp;d=mp&amp;r=g">`)
+	client.Get("/group?name=nope").AssertOK().AssertSee("unknown-group")
+
+	// "Change a setting for one URL": the default rating is g.
+	client.Get("/inline").AssertOK().AssertSee(
+		"https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=200&d=mp&r=g")
+
+	// "Build a URL in a handler": a redirect to the default URL, and an empty
+	// body for an address that is not valid.
+	res := client.Get("/avatar?email=" + sampleEmail)
+	if loc := res.Header.Get("Location"); loc != "https://www.gravatar.com/avatar/"+sampleSHA256+".jpg?s=80&d=mp&r=g" {
+		t.Errorf("Location = %q", loc)
+	}
+	client.Get("/avatar?email=not-an-address").AssertOK().AssertSee("")
+
+	// "Check whether an avatar exists": true, then false, through a stand-in.
+	probe := &scriptedDoer{statuses: []int{http.StatusOK, http.StatusNotFound}}
+	pkg2, err := laravelgravatar.New(gravatar.HTTPClient(probe))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	client = laraveltest.New(t,
+		laravel.Options{Packages: []laravel.Package{pkg2}, Routes: cookbookRoutes("")},
+		laraveltest.Env(map[string]string{}),
+	)
+	client.Get("/exists").AssertOK().AssertSee("yes")
+	client.Get("/exists").AssertOK().AssertSee("no")
+}
+
+// TestCookbookMirror checks the mirror recipe: the hash is a path segment of
+// its own under the configured prefix.
+func TestCookbookMirror(t *testing.T) {
+	pkg, err := laravelgravatar.New(gravatar.Secure(false), gravatar.BaseURL("https://avatars.example.com/avatar"))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	client := laraveltest.New(t,
+		laravel.Options{Packages: []laravel.Package{pkg}, Routes: cookbookRoutes("")},
+		laraveltest.Env(map[string]string{}),
+	)
+	client.Get("/inline?email=" + sampleEmail).AssertOK().AssertSee(
+		"https://avatars.example.com/avatar/" + sampleSHA256 + ".jpg?s=200&d=mp&r=g")
+}
+
+// TestCookbookExistsUnreachable checks the recipe's unreachable branch: a
+// server that never answers is reported as unreachable, never as "no avatar".
+func TestCookbookExistsUnreachable(t *testing.T) {
+	// A loopback server that answers nothing until the request is cancelled.
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer slow.Close()
+
+	pkg, err := laravelgravatar.New(
+		gravatar.BaseURL(slow.URL+"/avatar"), gravatar.Timeout(300*time.Millisecond))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	client := laraveltest.New(t,
+		laravel.Options{Packages: []laravel.Package{pkg}, Routes: cookbookRoutes(slow.URL + "/avatar")},
+		laraveltest.Env(map[string]string{}),
+	)
+	client.Get("/exists-slow").AssertOK().AssertSee("unreachable")
+}
