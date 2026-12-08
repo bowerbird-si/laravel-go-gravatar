@@ -1,7 +1,7 @@
 # laravel-go-gravatar
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20404%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-go-gravatar/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20404%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`creativeorange/gravatar`](https://github.com/brainpink/gravatar): build Gravatar avatar URLs
@@ -92,7 +92,7 @@ Follows [creativeorange/gravatar](https://github.com/brainpink/gravatar) 1.0.26 
 | --- | --- | --- | --- | --- | --- | --- |
 | full | 32 | 14 | 18 | 0 | 404 | 2026-12-05 |
 
-Every ability is listed in [`parity.toml`](parity.toml), with the tests that cover it or the reason it differs.
+Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-gravatar/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
 
 ## Differences from PHP
@@ -242,13 +242,13 @@ the app at startup with `ErrInvalidOption`.
 ## Compatibility
 
 <!-- kit:compatibility -->
-| Module | Framework | Go |
-| --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-gravatar` | `go.laravel.com` v0.2.0 | 1.27 |
+| Module | Framework | Lowest supported | Latest tested | Go |
+| --- | --- | --- | --- | --- |
+| `github.com/bowerbird-si/laravel-go-gravatar` | `go.laravel.com` v0.2.0 | v0.2.0 | v0.2.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-29 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
+37 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
