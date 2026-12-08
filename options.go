@@ -342,6 +342,19 @@ func validateBaseURL(raw string) (string, error) {
 		return "", fmt.Errorf("%w: percent-encode nothing in the path; write the characters", ErrInvalidBaseURL)
 	}
 	parsed.Scheme = lowerScheme
+	// An IPv4 address written with the root dot, "127.0.0.1.", is used in its
+	// canonical form. The dot is harmless to a resolver but not to a proxy:
+	// Go bypasses HTTP_PROXY for the literal 127.0.0.1 and not for the dotted
+	// spelling, so the probe, whose URL carries the hash, would be sent to
+	// the proxy instead of to loopback.
+	if hostname, port := parsed.Hostname(), parsed.Port(); strings.HasSuffix(hostname, ".") {
+		if ip := strings.TrimSuffix(hostname, "."); net.ParseIP(ip) != nil && strings.Count(ip, ".") == 3 {
+			parsed.Host = ip
+			if port != "" {
+				parsed.Host += ":" + port
+			}
+		}
+	}
 	if parsed.Path == "" {
 		parsed.Path = "/"
 	} else if !strings.HasSuffix(parsed.Path, "/") {

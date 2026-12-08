@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -641,6 +642,83 @@ func TestExistsProtocolSwitchReturns(t *testing.T) {
 		}
 	case <-time.After(20 * timeout):
 		t.Fatalf("Exists is still blocked %v after the call, with a %v timeout", time.Since(start).Round(time.Millisecond), timeout)
+	}
+}
+
+// TestDottedLoopbackBypassesProxy checks that an IPv4 address written with
+// the root dot reaches its host directly, as the canonical spelling does.
+// Go reads HTTP_PROXY once per process and bypasses it for the literal
+// 127.0.0.1 but not for "127.0.0.1.", so the probe, whose URL carries the
+// hash, was sent to the proxy instead. BaseURL uses the canonical form.
+//
+// The proxy settings are read once per process, so the probe runs in a
+// child process started by this test with HTTP_PROXY set.
+func TestDottedLoopbackBypassesProxy(t *testing.T) {
+	if host := os.Getenv("GRAVATAR_TEST_PROXY_HOST"); host != "" {
+		// The child: one probe to the given base, with a parent-chosen proxy.
+		g, err := (Gravatar{}).With(BaseURL(host), Timeout(10*time.Second))
+		if err != nil {
+			fmt.Println("BASE-ERROR " + err.Error())
+			os.Exit(0)
+		}
+		ok, err := g.Exists(context.Background(), sampleEmail)
+		fmt.Printf("CHILD ok=%v err=%v\n", ok, err)
+		os.Exit(0)
+	}
+
+	type peer struct {
+		ln   net.Listener
+		hits atomic.Int32
+	}
+	start := func() *peer {
+		p := &peer{}
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatalf("listen: %v", err)
+		}
+		p.ln = ln
+		t.Cleanup(func() { _ = p.ln.Close() })
+		go func() {
+			for {
+				conn, err := p.ln.Accept()
+				if err != nil {
+					return
+				}
+				go func(conn net.Conn) {
+					defer conn.Close()
+					br := bufio.NewReader(conn)
+					for {
+						if l, err := br.ReadString('\n'); err != nil || l == "\r\n" {
+							break
+						}
+					}
+					p.hits.Add(1)
+					_, _ = fmt.Fprint(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+				}(conn)
+			}
+		}()
+		return p
+	}
+	mirror, proxy := start(), start()
+	_, port, _ := net.SplitHostPort(mirror.ln.Addr().String())
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestDottedLoopbackBypassesProxy$", "-test.v")
+	cmd.Env = append(os.Environ(),
+		"GRAVATAR_TEST_PROXY_HOST=http://127.0.0.1.:"+port+"/avatar",
+		"HTTP_PROXY=http://"+proxy.ln.Addr().String(),
+		"NO_PROXY=", "no_proxy=",
+	)
+	out, err := cmd.CombinedOutput()
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "CHILD") || strings.HasPrefix(line, "BASE-ERROR") {
+			t.Log(line)
+		}
+	}
+	if err != nil {
+		t.Fatalf("child process: %v\n%s", err, out)
+	}
+	if mirror.hits.Load() != 1 || proxy.hits.Load() != 0 {
+		t.Fatalf("the mirror received %d probes and the proxy %d, want 1 and 0", mirror.hits.Load(), proxy.hits.Load())
 	}
 }
 
