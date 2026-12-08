@@ -187,6 +187,14 @@ func md5Available() (ok bool) {
 // HTTPClient sets the [Doer] used by [Gravatar.Exists]. Nil or typed-nil
 // values return [ErrInvalidOption]. Supplied clients must be safe for
 // concurrent use.
+//
+// A supplied client sets its own request policy, and the package's controls
+// do not reach inside it: it may follow redirects, retry, or ignore the
+// context that [Timeout] cancels. It also receives the full request URL,
+// which contains the hash of the address, so a client that logs its
+// requests records that hash. The three request errors still keep the hash
+// out of what Exists returns, and the body of any response it returns is
+// closed by the package.
 func HTTPClient(d Doer) Option {
 	return Option{apply: func(cfg *config) error {
 		if isNilDoer(d) {

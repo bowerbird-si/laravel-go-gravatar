@@ -108,8 +108,9 @@ Each item is a `diverged` row in [`parity.toml`](parity.toml), checked against P
 
 ### `Exists`
 
-- **Transport.** PHP's `exists()` uses `@get_headers()`: a `GET` that follows redirects and waits up to
-  PHP's `default_socket_timeout`, 60 seconds by default, and a network failure returns the same `false`
+- **Transport.** PHP's `exists()` uses `@get_headers()`: a `GET` that follows redirects, sets no
+  timeout of its own and reads with PHP's `default_socket_timeout`, 60 seconds per read by default, and
+  a network failure returns the same `false`
   as a missing avatar. Go makes a `HEAD` request with a 5 second default limit and redirects disabled,
   and returns an error for a failed request. It makes one attempt, but Go's transport can send the
   `HEAD` again when a connection it was reusing turns out to be closed. A client you supply with
@@ -162,8 +163,10 @@ PHP 8.5.12.
   could add path segments or a query string. `Extension` takes `jpg`, `jpeg`, `png`, `gif` or `webp` in
   any case and writes it in lower case, or `""` to leave it out; a leading dot or anything else is
   `ErrInvalidExtension`.
-- **Empty query.** PHP always writes `?`, even with no parameters. A Go URL with no parameters ends at
-  the hash.
+- **Empty query.** PHP always writes `?`, even with no parameters. A Go URL with no parameters has no
+  `?`: it ends at the extension, or at the hash when the extension is left out too.
+- **Booleans.** PHP turns `secure` and `forceDefault` on only for the literal `true`: `1` and `'true'`
+  leave them off. In Go they are typed booleans, and `GRAVATAR_SECURE=1` turns the setting on.
 
 ### Laravel
 

@@ -79,8 +79,9 @@ reach Gravatar. To test it, supply a client; see [Laravel for Go](laravel.md#tes
 
 ## How PHP differs
 
-PHP's `exists()` uses `@get_headers()`: a `GET` that follows redirects and waits up to PHP's
-`default_socket_timeout`, 60 seconds by default. It searches the first status line for the text `200`,
+PHP's `exists()` uses `@get_headers()`: a `GET` that follows redirects, sets no timeout of its own,
+and reads with PHP's `default_socket_timeout`, a read timeout of 60 seconds by default. It is not a
+limit on the whole call: each read gets it again, and a slow server can hold `exists()` for longer. It searches the first status line for the text `200`,
 so a `5200` counts as found, and it returns the same `false` for a 404, a 500 and a network failure. It also keeps `forcedefault=y` in the request, so with
 `forceDefault` on, every address answers 404. And after any earlier `get()` on the same instance, PHP
 sends `d=mp` instead of `d=404` and never reports a missing avatar. Go has none of these behaviours.

@@ -195,6 +195,28 @@ func TestEnvConfiguration(t *testing.T) {
 		"https://secure.gravatar.com/avatar/" + sampleMD5 + "?forcedefault=y")
 }
 
+// TestEnvBooleanSpellings checks the difference from PHP that the
+// bool-truthiness row records: PHP turns secure and forceDefault on only
+// for the literal true, and ignores 1. Here 1 turns them on, as do the
+// other accepted spellings in any case, and a value that is not a boolean
+// stops startup.
+func TestEnvBooleanSpellings(t *testing.T) {
+	for _, on := range []string{"1", "true", "TRUE", "yes", "On"} {
+		client := laraveltest.New(t,
+			laravel.Options{Packages: []laravel.Package{laravelgravatar.Package{}}, Routes: routes()},
+			laraveltest.Env(map[string]string{"GRAVATAR_SECURE": on, "GRAVATAR_FORCE_DEFAULT": on}),
+		)
+		client.Get("/url").AssertOK().AssertSee("https://secure.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=80&d=mp&r=g&forcedefault=y")
+	}
+	for _, off := range []string{"0", "false", "no", "OFF"} {
+		client := laraveltest.New(t,
+			laravel.Options{Packages: []laravel.Package{laravelgravatar.Package{}}, Routes: routes()},
+			laraveltest.Env(map[string]string{"GRAVATAR_SECURE": off, "GRAVATAR_FORCE_DEFAULT": off}),
+		)
+		client.Get("/url").AssertOK().AssertSee("https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=80&d=mp&r=g")
+	}
+}
+
 func TestInvalidEnvFailsStartupWithoutLeakingValues(t *testing.T) {
 	bad := []map[string]string{
 		{"GRAVATAR_BASE_URL": "https://user:super-secret-password@mirror.example.com/avatar/"},

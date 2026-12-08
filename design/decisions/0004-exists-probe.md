@@ -3,8 +3,8 @@
 ## Context
 
 PHP's `Gravatar::exists()` calls `@get_headers()` on the URL with `fallback => 404`. That is a GET,
-with no timeout of its own, so it waits up to PHP's `default_socket_timeout`, 60 seconds by
-default, for each read, and follows redirects. It then searches the first status line for the text `200` and
+with no timeout of its own, so each read waits up to PHP's `default_socket_timeout`, 60 seconds by
+default: a read timeout, not a limit on the whole call. It follows redirects. It then searches the first status line for the text `200` and
 returns the offset `strpos()` found, an int, or `false`. So a `5200` counts as found, a `500` is the
 same `false` as a missing avatar, a failed request is `false` too, and the sticky fallback state can
 turn the probe into `d=mp`, which is never a 404. The probe also keeps `forcedefault=y` when the

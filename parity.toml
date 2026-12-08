@@ -354,7 +354,8 @@ tests = [
   "laravelgravatar/laravelgravatar_test.go::TestPartialSettingsKeepTheDefaults",
   "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
   "laravelgravatar/laravelgravatar_test.go::TestInvalidEnvFailsStartupWithoutLeakingValues",
-]
+
+  "laravelgravatar/laravelgravatar_test.go::TestEnvBooleanSpellings",]
 
 [[ability]]
 id = "laravel.provider"
