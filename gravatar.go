@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -219,15 +220,37 @@ const (
 )
 
 // defaultHTTPClient sends the probe when no client is supplied. It owns its
-// transport, a copy of the standard defaults, so that a replacement of
-// http.DefaultTransport elsewhere in the process neither receives the
-// request nor sees its URL, which contains the hash. The settings are the
-// standard ones: the proxy comes from HTTP_PROXY, HTTPS_PROXY and NO_PROXY.
+// transport and never reads http.DefaultTransport, which any other package
+// can replace in an init function: a replacement must neither receive the
+// request nor see its URL, which contains the hash, and it must not be able
+// to make this package fail to import or to supply hooks of its own.
+//
+// The settings are the standard ones, written out here: the proxy comes from
+// HTTP_PROXY, HTTPS_PROXY and NO_PROXY. Connections are not kept alive after
+// a response. A kept-alive connection has a reader waiting for the peer's
+// next bytes, and Go logs what a peer sends after a response ("Unparseable
+// HTTP response" quotes the bytes), so a hostile peer could put the digest
+// into the process log. With keep-alives off the connection is closed as
+// soon as the response is read. The probe is one small HEAD, so the cost is
+// a new connection per call.
+//
 // Redirects are not followed: a 3xx answer is returned to the caller.
 var defaultHTTPClient = newDefaultHTTPClient()
 
 func newDefaultHTTPClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   30 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          1,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		DisableKeepAlives:     true,
+	}
 	return &http.Client{
 		Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error {

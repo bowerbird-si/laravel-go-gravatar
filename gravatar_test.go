@@ -1,10 +1,14 @@
 package gravatar
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -457,12 +461,11 @@ func TestExistsClosesBodyOnError(t *testing.T) {
 // TestProbeIgnoresDefaultTransport checks that the built-in probe does not
 // use the process-wide transport. Any code can replace http.DefaultTransport;
 // a replacement must neither carry the request nor see its URL, which
-// contains the hash. The built-in client owns its transport instead.
-//
-// The transport is copied from the defaults when this package is
-// initialised, so a replacement installed by an earlier init function
-// supplies the settings. The instance is still this package's own, and
-// nothing can swap it afterwards.
+// contains the hash. The built-in client builds its transport from written-
+// out defaults and never reads http.DefaultTransport, so it does not matter
+// whether a replacement was installed before or after this package was
+// initialised, and a replacement that is not a *http.Transport cannot make
+// this package fail to import.
 func TestProbeIgnoresDefaultTransport(t *testing.T) {
 	var hits atomic.Int32
 	old := http.DefaultTransport
@@ -486,6 +489,72 @@ func TestProbeIgnoresDefaultTransport(t *testing.T) {
 	}
 	if n := hits.Load(); n != 0 {
 		t.Fatalf("the replaced http.DefaultTransport received %d probes, want 0", n)
+	}
+}
+
+// TestProbeLogsNothingFromThePeer checks that a peer cannot put the digest
+// into the process log. It answers every HEAD correctly and then sends stray
+// bytes containing the digest on the same connection. With connections kept
+// alive, Go's idle-connection reader logs those bytes ("Unparseable HTTP
+// response" quotes them), and Exists succeeds all the while. The built-in
+// transport does not keep connections alive, so each one is closed as soon
+// as its response is read and nothing is left to read the stray bytes.
+func TestProbeLogsNothingFromThePeer(t *testing.T) {
+	// A raw TCP peer, so that the connection stays open and usable: this is
+	// a hostile mirror, not a broken one.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				br := bufio.NewReader(conn)
+				for {
+					if _, err := http.ReadRequest(br); err != nil {
+						return
+					}
+					_, _ = fmt.Fprint(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+					// Stray bytes after a complete response, carrying the digest.
+					_, _ = fmt.Fprintf(conn, "x %s y\r\n\r\n", sampleSHA256)
+				}
+			}(conn)
+		}
+	}()
+
+	var logged bytes.Buffer
+	oldWriter, oldFlags, oldPrefix := log.Writer(), log.Flags(), log.Prefix()
+	log.SetOutput(&logged)
+	log.SetFlags(0)
+	log.SetPrefix("")
+	defer func() {
+		log.SetOutput(oldWriter)
+		log.SetFlags(oldFlags)
+		log.SetPrefix(oldPrefix)
+	}()
+
+	g, err := (Gravatar{}).With(BaseURL("http://"+ln.Addr().String()+"/avatar"), Timeout(5*time.Second))
+	if err != nil {
+		t.Fatalf("With: %v", err)
+	}
+	for range 4 {
+		if ok, err := g.Exists(context.Background(), sampleEmail); !ok || err != nil {
+			t.Fatalf("Exists = (%v, %v), want (true, nil)", ok, err)
+		}
+	}
+	// Go logs from the connection's reader goroutine; give it a moment.
+	deadline := time.Now().Add(300 * time.Millisecond)
+	for time.Now().Before(deadline) && logged.Len() == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if s := logged.String(); s != "" {
+		t.Fatalf("the process log received %d bytes from the peer: %q", len(s), s)
 	}
 }
 
