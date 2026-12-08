@@ -247,7 +247,7 @@ the app at startup with `ErrInvalidOption`.
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-41 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
+44 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
