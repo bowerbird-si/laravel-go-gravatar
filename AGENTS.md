@@ -2,7 +2,7 @@
 
 Gravatar avatar URLs and existence checks for Go and Laravel for Go.
 
-This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/3e3956636bc0d3659861a4d27f6e5a209a2f8e06/STANDARDS.md)
+This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/56437ad8a04597c528b4e889b280136941912660/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the
 matching one before you start:
 

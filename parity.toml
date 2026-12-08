@@ -4,7 +4,7 @@ schema = 1
 
 [upstream]
 package = "creativeorange/gravatar"
-version = "v1.0.26"
+version = "1.0.26"
 commit = "3789de373029c8f8b94e0f880e3dc2ac36eac918"
 license = "MIT"
 url = "https://github.com/brainpink/gravatar"
@@ -13,122 +13,416 @@ url = "https://github.com/brainpink/gravatar"
 # copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
 # There is no [environment] or [regenerate] here: the follower inherits both from the owner.
 [fixtures]
-count = 0
-source = "github.com/bowerbird-si/laravel-rust-gravatar@0000000000000000000000000000000000000000:conformance/fixtures"
+count = 404
+source = "github.com/bowerbird-si/laravel-rust-gravatar@7de31514ff7af9db2779a6e71ec713f9d23a49de:conformance/fixtures"
 path = "testdata/conformance"
 [parity]
-level = "partial"
-verified = 2026-12-04
+level = "full"
+verified = 2026-12-05
 
 [[ability]]
 id = "gravatar.get"
 upstream = "Gravatar::get($email)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestZeroValueAndDefaults",
+  "testdata/conformance/urls.json#url-default",
+  "testdata/conformance/urls.json#url-default-explicit-name",
+]
 
 [[ability]]
 id = "gravatar.get.group"
 upstream = "Gravatar::get($email, 'group')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestGroupLookup",
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
+  "testdata/conformance/urls.json#url-group-unknown-empty-string",
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-group-small-secure",
+  "testdata/conformance/urls.json#url-readme-config-medium",
+  "testdata/conformance/urls.json#url-group-case-sensitive-name",
+]
 
 [[ability]]
 id = "gravatar.get.inline"
 upstream = "Gravatar::get($email, [...])"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-inline-full-override",
+  "testdata/conformance/urls.json#url-inline-unknown-key-ignored",
+  "testdata/conformance/urls.json#url-inline-key-case-sensitive",
+]
 
 [[ability]]
 id = "gravatar.fallback"
 upstream = "Gravatar::fallback($fallback)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding",
+  "testdata/conformance/fallbacks.json#fallback-fluent-mp",
+  "testdata/conformance/fallbacks.json#fallback-fluent-retro",
+  "testdata/conformance/fallbacks.json#fallback-fluent-https-url-with-path",
+]
 
 [[ability]]
 id = "gravatar.fallback.mm-alias"
 upstream = "Gravatar::fallback('mm')"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding",
+  "testdata/conformance/fallbacks.json#fallback-fluent-mm-alias",
+  "testdata/conformance/urls.json#url-readme-config-default-mm",
+]
 
 [[ability]]
 id = "gravatar.fallback.url"
 upstream = "Gravatar::fallback($url)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding",
+  "testdata/conformance/fallbacks.json#fallback-fluent-http-url-with-root-slash",
+  "testdata/conformance/fallbacks.json#fallback-fluent-uppercase-scheme-host",
+  "testdata/conformance/urls.json#url-query-rfc1738-tilde-star-plus-pct20",
+]
 
 [[ability]]
 id = "gravatar.fallback.invalid"
 upstream = "Gravatar::fallback($invalid)"
-status = "planned"
+status = "diverged"
+reason = "Gravatar::fallback() silently ignores a fallback it does not recognise and the next URL uses the configured one. Fallback returns ErrInvalidFallback instead, so a typo is found where it is made rather than in a wrong avatar."
 core = false
-
-[[ability]]
-id = "gravatar.exists"
-upstream = "Gravatar::exists($email)"
-status = "planned"
-core = true
-
-[[ability]]
-id = "gravatar.hash"
-upstream = "hash('sha256', strtolower(trim($email)))"
-status = "planned"
-core = true
-
-[[ability]]
-id = "gravatar.email.validate"
-upstream = "Gravatar::checkEmail($email)"
-status = "planned"
-core = true
+tests = [
+  "gravatar_test.go::TestInvalidOptions",
+  "options_test.go::TestOptionErrorSentinels",
+  "testdata/conformance/fallbacks.json#fallback-fluent-invalid-word",
+  "testdata/conformance/fallbacks.json#fallback-fluent-uppercase-invalid",
+  "testdata/conformance/fallbacks.json#fallback-fluent-empty-string",
+]
 
 [[ability]]
 id = "gravatar.config.size"
 upstream = "config('gravatar.default.size')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-size-min",
+  "testdata/conformance/urls.json#url-size-200",
+  "testdata/conformance/urls.json#url-size-max",
+  "testdata/conformance/urls.json#url-size-zero",
+]
 
 [[ability]]
 id = "gravatar.config.fallback"
 upstream = "config('gravatar.default.fallback')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestPartialSettingsKeepTheDefaults",
+  "gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding",
+  "testdata/conformance/urls.json#url-fallback-config-mp",
+  "testdata/conformance/fallbacks.json#fallback-config-404-accepted",
+  "testdata/conformance/urls.json#url-fallback-config-https-url",
+]
 
 [[ability]]
 id = "gravatar.config.secure"
 upstream = "config('gravatar.default.secure')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-secure-true",
+  "testdata/conformance/urls.json#url-secure-false",
+  "testdata/conformance/urls.json#url-secure-non-bool-int",
+]
 
 [[ability]]
 id = "gravatar.config.max-rating"
 upstream = "config('gravatar.default.maximumRating')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-rating-g",
+  "testdata/conformance/urls.json#url-rating-pg",
+  "testdata/conformance/urls.json#url-rating-x",
+]
 
 [[ability]]
 id = "gravatar.config.force-default"
 upstream = "config('gravatar.default.forceDefault')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-force-default-true",
+  "testdata/conformance/urls.json#url-force-default-false",
+  "testdata/conformance/urls.json#url-force-default-non-bool-int",
+]
 
 [[ability]]
 id = "gravatar.config.force-extension"
 upstream = "config('gravatar.default.forceExtension')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-extension-png",
+  "testdata/conformance/urls.json#url-extension-null",
+  "testdata/conformance/urls.json#url-extension-empty",
+]
 
 [[ability]]
 id = "gravatar.url.query"
 upstream = "Gravatar::getUrlParameters()"
-status = "planned"
+status = "covered"
 core = true
-[[ability]]
-id = "laravel.provider"
-upstream = "GravatarServiceProvider"
-status = "planned"
-core = true
+tests = [
+  "gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding",
+  "testdata/conformance/urls.json#url-query-rfc1738-query-and-fragment",
+  "testdata/conformance/urls.json#url-inline-full-override",
+]
 
 [[ability]]
 id = "laravel.facade"
 upstream = "Facades\\Gravatar"
-status = "planned"
+status = "diverged"
+reason = "There is no static facade in Go. From, Group, URL and Exists take the request's context and reach the application's configured Gravatar, which a facade's global state cannot scope to a request."
 core = false
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
+  "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
+]
+
+[[ability]]
+id = "gravatar.fallback.sticky-state"
+upstream = "Gravatar::fallback() and get() store the fallback on the singleton, so it leaks into later calls"
+status = "diverged"
+reason = "Gravatar::fallback() and defaultParameter() store the fallback on the package's singleton, so it leaks into later calls: after one get(), exists() probes with d=mp instead of d=404 and never finds an avatar missing. A Gravatar value is immutable and With returns a copy, so no call can change another."
+core = true
+tests = [
+  "gravatar_test.go::TestExistsResponsesAndSequences",
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/sequences.json#seq-fallback-leaks-to-next-get",
+  "testdata/conformance/sequences.json#seq-get-then-exists-breaks-404",
+]
+
+[[ability]]
+id = "gravatar.fallback.404"
+upstream = "Gravatar::fallback() rejects '404', although the configuration may set it"
+status = "diverged"
+reason = "Gravatar::fallback('404') is ignored although the configuration may set 404. Fallback(\"404\") is accepted everywhere, since both end up as the same d parameter."
+core = false
+tests = [
+  "gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding",
+  "testdata/conformance/fallbacks.json#fallback-fluent-404-rejected",
+  "testdata/conformance/fallbacks.json#fallback-config-404-accepted",
+]
+
+[[ability]]
+id = "gravatar.fallback.url.scheme"
+upstream = "filter_var(FILTER_VALIDATE_URL) accepts any scheme, user information and malformed URLs"
+status = "diverged"
+reason = "filter_var(FILTER_VALIDATE_URL) accepts any scheme, user information and malformed URLs, so a configured fallback can be javascript: or file: or carry a password. Fallback accepts only http and https URLs with a host and a path, without user information, whitespace, control characters or non-ASCII bytes."
+core = true
+tests = [
+  "gravatar_test.go::TestInvalidOptions",
+  "options_test.go::TestOptionErrorSentinels",
+  "testdata/conformance/fallbacks.json#fallback-fluent-url-javascript-scheme-php-accepts",
+  "testdata/conformance/fallbacks.json#fallback-fluent-url-userinfo-php-accepts",
+  "testdata/conformance/fallbacks.json#fallback-fluent-url-file-scheme-php-accepts",
+]
+
+[[ability]]
+id = "gravatar.config.fallback.unvalidated"
+upstream = "A configured fallback is sent as is: 'mm' stays 'mm' and any string reaches Gravatar"
+status = "diverged"
+reason = "A configured fallback is sent as it is: mm stays mm, and any string reaches Gravatar. Every fallback goes through the same check, so mm becomes mp and a value that is not a default image or an http(s) URL is an error rather than a URL Gravatar cannot use."
+core = true
+tests = [
+  "gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding",
+  "testdata/conformance/urls.json#url-readme-config-default-mm",
+  "testdata/conformance/urls.json#url-fallback-config-uppercase-MP",
+  "testdata/conformance/urls.json#url-fallback-config-javascript-scheme",
+]
+
+[[ability]]
+id = "gravatar.exists.force-default"
+upstream = "Gravatar::exists() keeps forceDefault, so the probe sends d=404&forcedefault=y"
+status = "diverged"
+reason = "Gravatar::exists() keeps forceDefault, so the probe sends d=404&forcedefault=y and Gravatar answers 404 for every address. Exists leaves forcedefault out of the probe, so it can tell an existing avatar from a missing one."
+core = false
+tests = [
+  "gravatar_test.go::TestExistsResponsesAndSequences",
+  "testdata/conformance/exists.json#exists-force-default-bug",
+]
+
+[[ability]]
+id = "gravatar.exists.transport"
+upstream = "Gravatar::exists() uses @get_headers(): a GET with no timeout that follows redirects; a failed request is false"
+status = "diverged"
+reason = "Gravatar::exists() uses @get_headers(): a GET that follows redirects and sets no timeout of its own, so it waits up to PHP's default_socket_timeout, 60 seconds by default, for each read. A failed request and a redirect answer false, the same as an address without an avatar. Exists makes one HEAD attempt with a time limit of its own, follows no redirect, and returns an error for both."
+core = true
+tests = [
+  "gravatar_test.go::TestExistsResponsesAndSequences",
+  "gravatar_test.go::TestExistsTimeoutAndDeadline",
+  "testdata/conformance/exists.json#exists-302-then-200",
+  "testdata/conformance/exists.json#exists-network-failure-false",
+]
+
+[[ability]]
+id = "gravatar.exists.status-match"
+upstream = "Gravatar::exists() searches the first status line for the text '200' and returns int|false"
+status = "diverged"
+reason = "Gravatar::exists() searches the first status line for the text 200 and returns its offset as an int, so a 5200 counts as found and a 500 is the same false as a missing avatar. Exists returns true for 200, false for 404, and an error for anything else."
+core = true
+tests = [
+  "gravatar_test.go::TestExistsResponsesAndSequences",
+  "testdata/conformance/exists.json#exists-500-server-error",
+  "testdata/conformance/exists.json#exists-5200-substring-quirk",
+  "testdata/conformance/exists.json#exists-200-ok",
+  "testdata/conformance/exists.json#exists-404-not-found",
+  "testdata/conformance/exists.json#exists-secure-config-preserved",
+]
+
+[[ability]]
+id = "gravatar.config.size.range"
+upstream = "PHP sends any integer as the size, negative or above 2048"
+status = "diverged"
+reason = "PHP sends any integer as the size, negative or above 2048. Size accepts 0, which leaves s out, or 1 to 2048, the range Gravatar serves, and returns ErrInvalidSize for anything else."
+core = false
+tests = [
+  "options_test.go::TestOptionErrorSentinels",
+  "gravatar_test.go::TestInvalidOptions",
+  "testdata/conformance/urls.json#url-size-over-max",
+  "testdata/conformance/urls.json#url-size-negative",
+]
+
+[[ability]]
+id = "gravatar.config.max-rating.lenient"
+upstream = "PHP silently leaves an unknown rating such as 'PG' out and turns true into r=1"
+status = "diverged"
+reason = "PHP silently leaves an unknown rating such as PG out and turns true into r=1. MaxRating accepts exactly g, pg, r and x, or an empty value that leaves r out, and returns ErrInvalidRating for anything else."
+core = false
+tests = [
+  "options_test.go::TestOptionErrorSentinels",
+  "testdata/conformance/urls.json#url-rating-uppercase-rejected",
+  "testdata/conformance/urls.json#url-rating-bool-true-quirk",
+]
+
+[[ability]]
+id = "gravatar.config.force-extension.strict"
+upstream = "PHP adds any string to the URL path as it is given, so '.png' became '..png'"
+status = "diverged"
+reason = "PHP adds any string to the URL path as it is given, so .png became ..png and a value with it could add path segments or a query string. Extension accepts jpg, jpeg, png, gif and webp in any case and writes them in lower case, or an empty value that leaves the extension out."
+core = false
+tests = [
+  "options_test.go::TestOptionErrorSentinels",
+  "testdata/conformance/urls.json#url-extension-leading-dot-quirk",
+  "testdata/conformance/urls.json#url-extension-unsafe-chars-quirk",
+  "testdata/conformance/urls.json#url-extension-uppercase",
+]
+
+[[ability]]
+id = "gravatar.url.query.empty"
+upstream = "PHP always writes '?', even when no parameter follows"
+status = "diverged"
+reason = "PHP always writes ?, even when no parameter follows. A URL with no parameters ends at the hash, with no trailing question mark."
+core = false
+tests = [
+  "gravatar_test.go::TestOptionsAndWithImmutability",
+  "testdata/conformance/urls.json#url-query-empty-trailing-qmark",
+]
+
+[[ability]]
+id = "gravatar.config.bool-truthiness"
+upstream = "PHP enables secure and forceDefault only for the literal true: 1 and 'true' are ignored"
+status = "diverged"
+reason = "PHP reads these two settings from a config array, where only the boolean true turns them on and 1 or 'true' silently leaves them off. Go has no such coercion to get right or wrong: Secure and ForceDefault take a bool, so a wrong type cannot reach the URL builder. Under GRAVATAR_SECURE and GRAVATAR_FORCE_DEFAULT the environment parser does accept 1, 0, true, false, yes, no, on and off, and fails startup for anything else."
+core = false
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestPartialSettingsKeepTheDefaults",
+  "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
+  "laravelgravatar/laravelgravatar_test.go::TestInvalidEnvFailsStartupWithoutLeakingValues",
+
+  "laravelgravatar/laravelgravatar_test.go::TestEnvBooleanSpellings",]
+
+[[ability]]
+id = "laravel.provider"
+upstream = "GravatarServiceProvider: mergeConfigFrom, the singleton, vendor:publish, Composer discovery"
+status = "diverged"
+reason = "PHP's provider merges a published config/gravatar.php over the shipped defaults at the top level, so a published default group replaces the shipped one whole and a setting it leaves out is absent; it registers one shared Gravatar instance; it publishes the config file with vendor:publish, and Composer's package discovery finds it. Go has no config file to publish or discover: the application lists laravelgravatar.Package in laravel.Options.Packages, every setting an application does not give keeps its built-in default, named groups are defined with WithGroup, and each Gravatar value is immutable, so no state leaks between requests."
+core = true
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestPartialSettingsKeepTheDefaults",
+  "laravelgravatar/laravelgravatar_test.go::TestLaravelRouteViewGroupsAndExists",
+  "laravelgravatar/laravelgravatar_test.go::TestEnvConfiguration",
+  "laravelgravatar/laravelgravatar_test.go::TestExistsRedirectDisabledAndDeadline",
+  "laravelgravatar/laravelgravatar_test.go::TestProbeCarriesNothingFromTheApplication",
+]
+
+[[ability]]
+id = "gravatar.exists"
+upstream = "Gravatar::exists($email): the probe URL with d=404; 200 is found and 404 is not"
+status = "covered"
+core = true
+tests = [
+  "gravatar_test.go::TestExistsResponsesAndSequences",
+  "testdata/conformance/exists.json#exists-force-default-bug",
+  "testdata/conformance/exists.json#exists-invalid-email-throws",
+]
+
+[[ability]]
+id = "gravatar.hash"
+upstream = "hash('sha256', strtolower(trim($email)))"
+status = "diverged"
+reason = "PHP's private hashEmail() hashes whatever it is given: the fixtures call it with a padded address and it hashes the trimmed and lowercased text. Hash validates the address first and returns ErrInvalidEmail for one that the email rule rejects, so a caller cannot hash a value that would never have an avatar."
+core = true
+tests = [
+  "gravatar_test.go::TestHashAlgorithmsAndNormalization",
+  "email_test.go::TestNormalizeEmail",
+  "testdata/conformance/urls.json#url-hash-uppercase-ascii",
+  "testdata/conformance/urls.json#url-hash-unicode-uppercase",
+  "testdata/conformance/urls.json#url-hash-trim-whitespace",
+]
+
+[[ability]]
+id = "gravatar.email.validate"
+upstream = "checkEmail(): Laravel's required|email rule with egulias/email-validator"
+status = "diverged"
+reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, and neither rule is a subset of the other. Go refuses what PHP lets through: an embedded NUL byte (the only control character PHP takes), comments, a backslash-escaped @, domain literals, non-letter Unicode, a domain label with a hyphen in the third or fourth position, and a no-break or ideographic space around the address. Go accepts what PHP's lexer cannot parse: a quoted string anywhere among the atoms so long as it starts one, an empty quoted string glued to the end of an atom, a quoted string ending in an escaped backslash, a quoted emoji, and a 63-byte domain label that follows another (egulias/EmailValidator#417). Every case was checked against PHP 8.5.12."
+core = true
+tests = [
+  "email_test.go::TestEmailValidation",
+  "email_test.go::TestEmailLengthBoundaries",
+  "testdata/conformance/emails.json#email-valid-simple",
+  "testdata/conformance/emails.json#email-php-accepts-nul-in-local",
+  "testdata/conformance/emails.json#email-php-accepts-domain-literal-ipv4",
+  "testdata/conformance/emails.json#email-php-accepts-rfc-comment-local",
+  "testdata/conformance/emails.json#email-egulias-417-63-then-63",
+]
+
+[[ability]]
+id = "gravatar.get.group.names"
+upstream = "PHP finds a group with config('gravatar.' . $name), so a key with a space in it works and a dotted name reaches into a nested key"
+status = "diverged"
+reason = "PHP finds a group with config('gravatar.' . $name), so a key with a space in it works and a dotted name reaches into a nested key. Both ports accept only a plain identifier: 1 to 64 ASCII letters, digits, _ or -, and not default. Go refuses such a name when it is given, with ErrInvalidGroupName, so it never becomes a group to look up."
+core = true
+tests = [
+  "laravelgravatar/laravelgravatar_test.go::TestGroupNamesAreNotEchoed",
+  "laravelgravatar/laravelgravatar_test.go::TestWithGroupValidation",
+  "laravelgravatar/laravelgravatar_test.go::TestGroupLookup",
+  "testdata/conformance/urls.json#url-group-name-with-space",
+  "testdata/conformance/urls.json#url-group-case-sensitive-name",
+  "testdata/conformance/urls.json#url-group-with-dashes-and-digits",
+]

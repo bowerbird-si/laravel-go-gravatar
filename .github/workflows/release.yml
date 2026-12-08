@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       recover:
-        description: Finish an existing tagged release whose packages are already published.
+        description: Finish a release from existing verified tags.
         type: boolean
         default: false
 
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  KIT_SHA: 3e3956636bc0d3659861a4d27f6e5a209a2f8e06 # kit-v0.2.4
+  KIT_SHA: 56437ad8a04597c528b4e889b280136941912660 # kit-v0.3.10
   VERSION: ${{ inputs.version }}
 
 concurrency:
@@ -57,6 +57,7 @@ jobs:
       - name: Verify the release
         id: verify
         env:
+          GH_TOKEN: ${{ github.token }}
           GOPROXY: https://proxy.golang.org
         run: |
           python3 -I kit/bin/kit --root package release verify --version "$VERSION"
@@ -195,7 +196,7 @@ jobs:
         with:
           go-version-file: package/go.mod
           cache: false
-      - name: Check the release receipt and published packages
+      - name: Check the release receipt and registry state
         id: recover
         env:
           GH_TOKEN: ${{ github.token }}

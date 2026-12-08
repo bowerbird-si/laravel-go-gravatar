@@ -2,8 +2,8 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.2.4"
-commit = "3e3956636bc0d3659861a4d27f6e5a209a2f8e06"
+version = "0.3.10"
+commit = "56437ad8a04597c528b4e889b280136941912660"
 
 [package]
 name = "laravel-go-gravatar"
@@ -14,7 +14,7 @@ description = "Go port of creativeorange/gravatar: Gravatar avatar URLs and exis
 status = "pre-release"          # pre-release until the first release, then alpha | beta | stable
 laravel = true
 maintenance = "active"          # active | maintenance | unmaintained
-security_sensitive = false
+security_sensitive = true
 trust_line = false              # the maintainers' decision; shows the trust line in the README
 used_in_bowerbird = false       # true only when Bowerbird runs it
 

@@ -1,0 +1,79 @@
+tagline = "Gravatar avatar URLs and existence checks for Go and Laravel for Go, ported from creativeorange/gravatar"
+lead = "Builds the URL of a user's Gravatar image from their email address, and checks whether an avatar exists. A Go port of `creativeorange/gravatar`, tested against 404 fixtures that the PHP package itself generates. With PHP's shipped settings it builds the same URL, and its existence check returns an error instead of PHP's `false` when Gravatar is unreachable."
+install = "go get github.com/bowerbird-si/laravel-go-gravatar@main"
+
+[[feature]]
+title = "The same URLs as PHP"
+text = "With PHP's shipped settings the URL is `https://www.gravatar.com/avatar/<hash>.jpg?s=80&d=mp&r=g`, and the parameters keep PHP's order. Every difference from PHP is recorded, with what to do instead."
+
+[[feature]]
+title = "Typed settings"
+text = "`Size`, `Rating`, `Extension` and `Fallback` reject values Gravatar does not serve. A bad `GRAVATAR_*` variable stops the application at startup and names the variable, never its value."
+
+[[feature]]
+title = "No state between calls"
+text = "PHP stores the fallback on its singleton, so one call changes the next. Here a setting applies only to the URL built from the `Gravatar` value it was given on, and a value cannot change after it is built."
+
+[[feature]]
+title = "Named groups"
+text = "Add groups such as `small` in code and select one with `Group`, with a per-call option, or by name in a template."
+
+[[feature]]
+title = "An existence check that reports failure"
+text = "`Exists` sends a `HEAD` request through the package's own client, which follows no redirect and has no retry loop. A failed request is an error, never `false`, so a missing avatar and an unreachable Gravatar stay different."
+
+[[feature]]
+title = "No address or hash in an error"
+text = "No error carries the address, its hash, or a string you passed. The existence probe does not go through your application's HTTP client, so its credentials never reach Gravatar."
+
+[[example]]
+title = "Build a URL"
+text = "The library needs no framework. An address typed with capital letters is lowercased and trimmed before hashing, as PHP does."
+lang = "go"
+code = '''
+g, err := gravatar.New(gravatar.Size(200), gravatar.Secure(true))
+url, err := g.URL(email)
+// https://secure.gravatar.com/avatar/<hash>.jpg?s=200&d=mp&r=g
+'''
+
+[[example]]
+title = "Show an avatar in a template"
+text = "Register the package with Laravel for Go and call the `gravatar` view function. The engine escapes the `&` in the attribute."
+lang = "go"
+code = '''
+pkg, err := laravelgravatar.New()
+if err != nil {
+	log.Fatal(err)
+}
+
+laravel.Run(laravel.Options{
+	Packages: []laravel.Package{pkg},
+})
+
+// resources/views/profile.tmpl
+// <img src="{{gravatar .Email}}">
+'''
+
+[[example]]
+title = "Add a named group"
+text = "A group is a set of options with a name. It keeps every setting of the default group it does not change."
+lang = "go"
+code = '''
+pkg, err := laravelgravatar.New(gravatar.Size(120), gravatar.Secure(true))
+pkg, err = pkg.WithGroup("small", gravatar.Size(40), gravatar.Fallback(gravatar.FallbackIdenticon))
+
+g, err := laravelgravatar.Group(r, "small")
+u, err := g.URL(email)
+// https://secure.gravatar.com/avatar/<hash>.jpg?s=40&d=identicon&r=g
+'''
+
+[[example]]
+title = "Check whether an avatar exists"
+text = "`true` for an avatar, `false` for none, and an error for everything else."
+lang = "go"
+code = '''
+ok, err := laravelgravatar.Exists(r, email)
+if errors.Is(err, gravatar.ErrRequestTimeout) || errors.Is(err, gravatar.ErrRequestFailed) {
+	// Gravatar is unreachable: unknown, not "no avatar".
+}
+'''

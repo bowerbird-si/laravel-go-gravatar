@@ -1,0 +1,242 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "arg_separator": "&",
+        "packages": {
+            "creativeorange/gravatar": "v1.0.26",
+            "egulias/email-validator": "4.0.5",
+            "laravel/framework": "v13.45.0"
+        },
+        "extensions": {
+            "filter": "8.5.12",
+            "hash": "8.5.12",
+            "mbstring": "8.5.12",
+            "pcre": "8.5.12"
+        }
+    },
+    "group": "sequences",
+    "cases": [
+        {
+            "id": "seq-fallback-leaks-to-next-get",
+            "description": "Calling fallback('retro')->get() leaks d=retro onto subsequent get() calls on the same PHP instance.",
+            "config": null,
+            "steps": [
+                {
+                    "step": {
+                        "op": "fallback_get",
+                        "email": "a@example.com",
+                        "fallback": "retro"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=retro&r=g"
+                    }
+                },
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "b@example.com"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=retro&r=g"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "seq-invalid-fallback-resets-sticky",
+            "description": "Calling fallback() with an invalid value resets PHP's sticky fallback to false so the next call reloads config.",
+            "config": null,
+            "steps": [
+                {
+                    "step": {
+                        "op": "fallback_get",
+                        "email": "a@example.com",
+                        "fallback": "retro"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=retro&r=g"
+                    }
+                },
+                {
+                    "step": {
+                        "op": "fallback_get",
+                        "email": "a@example.com",
+                        "fallback": "not-valid"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+                    }
+                },
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "b@example.com"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=mp&r=g"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "seq-get-then-exists-breaks-404",
+            "description": "In PHP, get() latches fallback='mp', so a later exists() sends d=mp instead of d=404.",
+            "config": null,
+            "steps": [
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "a@example.com"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+                    }
+                },
+                {
+                    "step": {
+                        "op": "exists",
+                        "email": "b@example.com",
+                        "headers": [
+                            "HTTP/1.1 200 OK"
+                        ]
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "int",
+                        "value": 9,
+                        "requested_url": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=mp&r=g",
+                        "request_count": 1
+                    }
+                },
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "c@example.com"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/50b313b4b64bd2a2ab9305ad1965147e85239555815da6857bf532010c74b0d6.jpg?s=80&d=mp&r=g"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "seq-exists-then-get-leaks-404",
+            "description": "In PHP, exists() latches fallback=404, so a later get() emits d=404 instead of config default mp.",
+            "config": null,
+            "steps": [
+                {
+                    "step": {
+                        "op": "exists",
+                        "email": "a@example.com",
+                        "headers": [
+                            "HTTP/1.1 404 Not Found"
+                        ]
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "bool",
+                        "value": false,
+                        "requested_url": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=404&r=g",
+                        "request_count": 1
+                    }
+                },
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "b@example.com"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&d=404&r=g"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "seq-null-fallback-cached-suppresses-exists-404",
+            "description": "In PHP, caching fallback=null from an earlier call suppresses d=404 on a subsequent exists() call.",
+            "config": null,
+            "steps": [
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "a@example.com",
+                        "inline": {
+                            "fallback": null
+                        }
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&r=g"
+                    }
+                },
+                {
+                    "step": {
+                        "op": "exists",
+                        "email": "b@example.com",
+                        "headers": [
+                            "HTTP/1.1 200 OK"
+                        ]
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "int",
+                        "value": 9,
+                        "requested_url": "https://www.gravatar.com/avatar/e8f39b3e1382367d6d41ab34dc270d4e7533f978c9e9a775dfe2185b2f96b96c.jpg?s=80&r=g",
+                        "request_count": 1
+                    }
+                }
+            ]
+        },
+        {
+            "id": "seq-get-then-inline-fallback-ignored",
+            "description": "In PHP, an inline fallback override after an earlier get() is ignored because fallback is already latched.",
+            "config": null,
+            "steps": [
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "a@example.com"
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+                    }
+                },
+                {
+                    "step": {
+                        "op": "get",
+                        "email": "a@example.com",
+                        "inline": {
+                            "fallback": "identicon"
+                        }
+                    },
+                    "php": {
+                        "ok": true,
+                        "php_type": "string",
+                        "value": "https://www.gravatar.com/avatar/08168cd80dfd534ab0f10af10f1303fe00af2d43ab5c1432360d137f8197e17a.jpg?s=80&d=mp&r=g"
+                    }
+                }
+            ]
+        }
+    ]
+}
