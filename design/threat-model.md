@@ -116,14 +116,15 @@ does, but does not defend against an operator who configures a hostile one.
   (`gravatar_test.go::TestProbeOneConnectionPerCallHTTP2`). The proxy comes from `HTTP_PROXY`,
   `HTTPS_PROXY` and `NO_PROXY`, as with any Go client: over plain HTTP a proxy sees the request URL,
   and with it the hash.
-- **A loopback address is used in one spelling.** Go bypasses the proxy for the literal `127.0.0.1`
-  and not for `127.0.0.1.`, so a base URL written with the root dot sent the probe, and its hash, to
-  the proxy instead of to loopback. `BaseURL` now uses an IPv4 loopback address in its canonical form
-  (`gravatar_test.go::TestDottedLoopbackBypassesProxy`). No other address is rewritten: a `NO_PROXY`
-  rule is matched against the host as written, and removing the dot from a dotted non-loopback
-  address made a rule for it stop matching
-  (`gravatar_test.go::TestDottedNonLoopbackKeepsNoProxyRule`). A name keeps its root dot. Each of
-  these runs in a child process, because the proxy settings are read once per process.
+- **A dotted IPv4 address is dialled canonically and proxied by either spelling.** Go does not
+  resolve an IPv4 address written with the root dot, so `127.0.0.1.` does not connect; and Go's
+  `NO_PROXY` is matched against the host as a string, so a rule written for the plain address, for a
+  CIDR, or for the dotted authority matches only that spelling. The built-in transport dials the
+  canonical address and asks the proxy selector about both spellings, so a bypass in either form is a
+  bypass. The base URL is left as written, because rewriting it would break a rule written for the
+  dotted form (`gravatar_test.go::TestDottedLoopbackBypassesProxy`,
+  `gravatar_test.go::TestDottedAddressHonoursEveryNoProxyRule`). Each runs in a child process,
+  because the proxy settings are read once per process.
 - **An error decides when a response comes with one.** `http.Client` returns no response with an
   error, and for a redirect whose `Location` cannot be parsed the result is `ErrRequestFailed`: the
   probe did not succeed, and it followed nothing

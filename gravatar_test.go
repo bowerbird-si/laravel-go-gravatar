@@ -807,10 +807,9 @@ func TestExistsProtocolSwitchReturns(t *testing.T) {
 // with the root dot reaches its host directly, as the canonical spelling does.
 // Go reads HTTP_PROXY once per process and bypasses it for the literal
 // 127.0.0.1 but not for "127.0.0.1.", so the probe, whose URL carries the
-// hash, was sent to the proxy instead. BaseURL uses a loopback address in its
-// canonical form, and only a loopback address: any other address keeps its
-// dot, so that a NO_PROXY rule written for it still matches
-// (TestDottedNonLoopbackKeepsNoProxyRule).
+// hash, was sent to the proxy instead. The base URL is left as written, and
+// the built-in transport asks the proxy selector about both spellings
+// (TestDottedAddressHonoursEveryNoProxyRule).
 //
 // The proxy settings are read once per process, so each probe runs in a child
 // process started by the test with the proxy variables set.
@@ -883,22 +882,29 @@ func TestDottedLoopbackBypassesProxy(t *testing.T) {
 	}
 }
 
-// TestDottedNonLoopbackKeepsNoProxyRule checks the other half of the rule: a
-// dotted address that is not loopback keeps its dot, so a NO_PROXY rule
-// written for that authority still matches and the probe is not sent to the
-// proxy. Canonicalising every dotted address would have removed the dot the
-// rule was written against.
+// TestDottedAddressHonoursEveryNoProxyRule checks a base URL whose IPv4
+// address is written with the root dot, against every form of NO_PROXY rule
+// that names it. NO_PROXY is matched against the host as a string, and to Go
+// "192.0.2.41." is a hostname: a rule for the plain address, for a CIDR that
+// contains it, or for the dotted authority as written must all be honoured,
+// because each is a way a user writes "do not proxy this". Rewriting the
+// address would break the last, and leaving it alone would break the others.
+// So the base URL is kept as written and the built-in transport asks the
+// proxy selector about both spellings. With no rule the request is proxied,
+// as it would be for any host.
 //
 // It needs an address of this host that is not loopback, so it is skipped
-// where none can be found. The probe runs in a child process, as above.
-func TestDottedNonLoopbackKeepsNoProxyRule(t *testing.T) {
+// where none can be found. The proxy settings are read once per process, so
+// each probe runs in a child process with the proxy variables set.
+func TestDottedAddressHonoursEveryNoProxyRule(t *testing.T) {
 	if base := os.Getenv("GRAVATAR_TEST_PROXY_BASE"); base != "" {
 		g, err := (Gravatar{}).With(BaseURL(base), Timeout(10*time.Second))
 		if err != nil {
 			fmt.Println("BASE-ERROR " + err.Error())
 			os.Exit(0)
 		}
-		_, _ = g.Exists(context.Background(), sampleEmail)
+		ok, err := g.Exists(context.Background(), sampleEmail)
+		fmt.Printf("CHILD ok=%v err=%v\n", ok, err)
 		os.Exit(0)
 	}
 	probe, err := net.Dial("udp", "192.0.2.1:9") // a documentation address: no packet is sent
@@ -907,17 +913,18 @@ func TestDottedNonLoopbackKeepsNoProxyRule(t *testing.T) {
 	}
 	host := probe.LocalAddr().(*net.UDPAddr).IP.String()
 	_ = probe.Close()
-	if ip := net.ParseIP(host); ip == nil || ip.IsLoopback() {
-		t.Skipf("%q is loopback or not an address; no non-loopback address to test", host)
+	if ip := net.ParseIP(host); ip == nil || ip.IsLoopback() || ip.To4() == nil {
+		t.Skipf("%q is loopback or not an IPv4 address; no address to test with", host)
 	}
+	parts := strings.Split(host, ".")
 
 	type peer struct {
 		ln   net.Listener
 		hits atomic.Int32
 	}
-	start := func(network, addr string) *peer {
+	start := func(addr string) *peer {
 		p := &peer{}
-		ln, err := net.Listen(network, addr)
+		ln, err := net.Listen("tcp4", addr)
 		if err != nil {
 			t.Fatalf("listen on %s: %v", addr, err)
 		}
@@ -944,28 +951,45 @@ func TestDottedNonLoopbackKeepsNoProxyRule(t *testing.T) {
 		}()
 		return p
 	}
-	// The mirror listens on every address of this host, so where the dotted
-	// address does resolve, the probe arrives there; the proxy counts what it
-	// is asked to carry.
-	mirror := start("tcp4", "0.0.0.0:0")
-	proxy := start("tcp4", "127.0.0.1:0")
+	// The mirror listens on every address of this host; the proxy counts what
+	// it is asked to carry.
+	mirror := start("0.0.0.0:0")
+	proxy := start("127.0.0.1:0")
 	_, port, _ := net.SplitHostPort(mirror.ln.Addr().String())
 
-	cmd := exec.Command(os.Args[0], "-test.run=^TestDottedNonLoopbackKeepsNoProxyRule$", "-test.v")
-	cmd.Env = append(os.Environ(),
-		"GRAVATAR_TEST_PROXY_BASE=http://"+host+".:"+port+"/avatar",
-		"HTTP_PROXY=http://"+proxy.ln.Addr().String(),
-		"NO_PROXY="+host+".:"+port,
-	)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("child process: %v\n%s", err, out)
-	}
-	// Whether the dotted address resolves is the system's affair: on this
-	// box it does not, so the probe fails to connect. What must never happen
-	// is the request going to the proxy against the user's rule.
-	if n := proxy.hits.Load(); n != 0 {
-		t.Fatalf("the proxy received %d probes, want 0: the NO_PROXY rule for %q did not hold", n, host+".")
+	for _, c := range []struct{ rule, label string }{
+		{host, "the plain address"},
+		{host + ":" + port, "the plain address and port"},
+		{parts[0] + "." + parts[1] + "." + parts[2] + ".0/24", "a CIDR that contains it"},
+		{host + ".:" + port, "the dotted authority as written"},
+		{"", "no rule, so the request is proxied"},
+	} {
+		mirror.hits.Store(0)
+		proxy.hits.Store(0)
+		cmd := exec.Command(os.Args[0], "-test.run=^TestDottedAddressHonoursEveryNoProxyRule$", "-test.v")
+		cmd.Env = append(os.Environ(),
+			"GRAVATAR_TEST_PROXY_BASE=http://"+host+".:"+port+"/avatar",
+			"HTTP_PROXY=http://"+proxy.ln.Addr().String(),
+			"NO_PROXY="+c.rule,
+		)
+		out, err := cmd.CombinedOutput()
+		child := ""
+		for _, line := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(line, "CHILD") || strings.HasPrefix(line, "BASE-ERROR") {
+				child = line
+			}
+		}
+		if err != nil {
+			t.Fatalf("%s: child process: %v\n%s", c.label, err, out)
+		}
+		wantProxy := int32(1)
+		if c.rule != "" {
+			wantProxy = 0
+		}
+		if mirror.hits.Load() != 1-wantProxy || proxy.hits.Load() != wantProxy {
+			t.Errorf("with NO_PROXY=%q (%s): the mirror received %d probes and the proxy %d, want %d and %d; %s",
+				c.rule, c.label, mirror.hits.Load(), proxy.hits.Load(), 1-wantProxy, wantProxy, child)
+		}
 	}
 }
 
