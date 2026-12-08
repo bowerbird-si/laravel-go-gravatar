@@ -63,11 +63,14 @@ g, err := gravatar.New(gravatar.HTTPClient(&http.Client{Transport: myTransport})
 for concurrent use. Use it for a proxy, tracing, or a test double. With `BaseURL` you can also point the
 request at an `httptest.Server`.
 
-`Exists` makes one attempt: it does not follow redirects and has no retry of its own. Go's transport
-can still send the `HEAD` again on its own, when a connection it was reusing turns out to be closed.
-That happens when the request was not written, or when the server closed the connection before any
-part of an answer arrived. It is safe for a request that changes nothing, but it means one call can put
-two requests on the wire. A client you supply with `HTTPClient` keeps its own redirect and retry policy.
+`Exists` makes one attempt: it does not follow redirects and has no retry of its own. With the
+package's own client one call puts one request on the wire, because it keeps no connection alive: each
+connection is closed as soon as its response is read. A client you supply with `HTTPClient` sets its
+own redirect and retry policy, and may reuse connections or send the request again.
+
+A redirect is not followed, and a 3xx answer is `ErrUnexpectedStatus`. One case is different: a
+redirect whose `Location` cannot be parsed is `ErrRequestFailed`, because Go's client closes the
+connection and returns no response for it. The probe followed nothing either way.
 
 The time limit is cooperative. `Exists` cancels its request when the deadline passes, which stops the
 built-in client at the next block on the network. It cannot preempt a hook or a client you supplied

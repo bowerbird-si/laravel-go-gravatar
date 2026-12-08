@@ -87,9 +87,9 @@ does, but does not defend against an operator who configures a hostile one.
   supplied with `HTTPClient` keeps its own policy; the option's documentation says so.
 - **The probe changes nothing and does not multiply.** `Exists` sends `HEAD`, with `d=404` and no
   `forcedefault`. It calls the client once and has no retry loop of its own, so a failing host cannot
-  multiply requests (`gravatar_test.go::TestExistsResponsesAndSequences`). One call is not always one
-  request on the wire: Go's transport can send the `HEAD` again when a connection it was reusing turns
-  out to be closed, which is safe for a request that changes nothing.
+  multiply requests (`gravatar_test.go::TestExistsResponsesAndSequences`). With the built-in client
+  one call is one request: its connections are not kept alive, so there is no reused connection for
+  Go's transport to resend on. A client supplied with `HTTPClient` may do either.
 - **A probe is bounded in time, cooperatively.** Five seconds by default, or `Timeout`, and never later
   than the caller's own deadline (`gravatar_test.go::TestExistsTimeoutAndDeadline`). The limit works by
   cancelling the request, which stops the built-in client at its next network operation. It cannot
@@ -97,18 +97,34 @@ does, but does not defend against an operator who configures a hostile one.
   The response body is read through a 4 KiB cap and closed on every path, including an error
   (`gravatar_test.go::TestExistsClosesBodyOnError`). That is a cap on bytes read, not on time: a peer
   that sends nothing holds the connection until the deadline ends the request.
-- **The built-in client owns its transport.** It is a copy of Go's default transport, so the proxy
-  settings are the standard ones from the environment. Any code can replace `http.DefaultTransport`; a
-  replacement receives no probe and never sees the request URL, which contains the hash
-  (`gravatar_test.go::TestProbeIgnoresDefaultTransport`). The copy is taken when this package is
-  initialised, so a replacement installed by an earlier `init` function supplies the settings. The
-  instance is still this package's own, and nothing can swap it afterwards.
-- **A redirect is a status, when the client returns one.** With the built-in client a 3xx answer is
-  `ErrUnexpectedStatus` and the redirect target gets no request. For a redirect whose `Location` cannot
-  be parsed, Go's client closes the body and returns no response with the error, so the result is
-  `ErrRequestFailed`: the probe did not succeed, and it followed nothing. A supplied `Doer` that
-  returns a response together with an error gets the response's status
-  (`gravatar_test.go::TestExistsRedirectWithUnusableLocation`).
+- **The status is read before the body.** A 101 Switching Protocols answer makes Go hand the switched
+  connection over as the body, and reading it is no longer bounded by the request's context: a peer
+  that answered 101 and stayed silent held `Exists` past its deadline. `Exists` reads the status
+  first, and closes a protocol switch without reading it
+  (`gravatar_test.go::TestExistsProtocolSwitchReturns`).
+- **The built-in client owns its transport, and keeps no connection alive.** The transport is written
+  out from the standard defaults and never reads `http.DefaultTransport`, which any other package can
+  replace in an `init` function: a replacement receives no probe, never sees the request URL, which
+  contains the hash, and cannot make this package fail to import
+  (`gravatar_test.go::TestProbeIgnoresDefaultTransport`). Connections are not kept alive after a
+  response. A kept-alive connection has a reader waiting for the peer's next bytes, and Go logs what a
+  peer sends after a response ("Unsolicited response received on idle HTTP channel" quotes the
+  bytes), so a mirror could put the digest into the process log while `Exists` succeeded. With
+  keep-alives off the connection is closed as soon as its response is read
+  (`gravatar_test.go::TestProbeLogsNothingFromThePeer`). The proxy comes from `HTTP_PROXY`,
+  `HTTPS_PROXY` and `NO_PROXY`, as with any Go client: over plain HTTP a proxy sees the request URL,
+  and with it the hash.
+- **An address is used in one spelling.** Go bypasses the proxy for the literal `127.0.0.1` and not for
+  `127.0.0.1.`, so a base URL written with the root dot sent the probe, and its hash, to the proxy
+  instead of to loopback. `BaseURL` now uses an IPv4 address in its canonical form; a name keeps its
+  root dot (`gravatar_test.go::TestDottedLoopbackBypassesProxy`).
+- **An error decides when a response comes with one.** `http.Client` returns no response with an
+  error, and for a redirect whose `Location` cannot be parsed the result is `ErrRequestFailed`: the
+  probe did not succeed, and it followed nothing
+  (`gravatar_test.go::TestExistsRedirectWithUnusableLocation`). A supplied `Doer` may return a
+  response together with an error. Its body is closed unread and the error decides: a 200 beside
+  `context.DeadlineExceeded` is `ErrRequestTimeout`, not a success
+  (`gravatar_test.go::TestExistsClosesBodyOnError`).
 - **Malformed input is refused.** The email rule is a parser of untrusted input and has a fuzz target
   with a committed corpus (`FuzzValidEmail`). The fallback URL and base URL checks are parsers of
   configuration and are fuzzed the same way (`FuzzFallbackURL`, `FuzzBaseURL`), and so is the group

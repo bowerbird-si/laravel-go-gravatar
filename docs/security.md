@@ -65,11 +65,16 @@ reach Gravatar. A loopback server sees exactly one `HEAD` with the package's own
 configured. See [Testing Exists](laravel.md#testing-exists) for how to test code that calls `Exists`.
 
 **The probe changes nothing and does not multiply.** It sends `HEAD` with `d=404`, and calls the client
-once with no retry loop of its own. Go's transport may send the request again when a connection it was
-reusing turns out to be closed, which is safe for a request that changes nothing. A redirect is not
-followed: a 3xx answer is `ErrUnexpectedStatus` and the redirect target gets no request. Each call has a
-5 second limit by default, never later than your own deadline. A `false` also covers an avatar that
-exists but is rated above the configured maximum, which is how Gravatar answers `d=404`.
+once with no retry loop of its own. With the package's own client one call is one request: it keeps no
+connection alive, so a peer has no connection left open on which to send more. A redirect is not
+followed: a 3xx answer is `ErrUnexpectedStatus` and the redirect target gets no request, and a 101
+Switching Protocols answer is closed without being read. Each call has a 5 second limit by default,
+never later than your own deadline. A `false` also covers an avatar that exists but is rated above the
+configured maximum, which is how Gravatar answers `d=404`.
+
+**The probe's transport belongs to the package.** It is built from Go's standard defaults and never
+reads the process-wide transport, which any other package can replace. Over plain HTTP the proxy set
+with `HTTP_PROXY` sees the request URL, and with it the hash, as it would for any client.
 
 These three hold for the package's own client. A client supplied with `HTTPClient` sets its own
 redirect and retry policy, and the limit cannot stop a client that ignores its context.

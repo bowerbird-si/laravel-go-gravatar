@@ -112,9 +112,8 @@ Each item is a `diverged` row in [`parity.toml`](parity.toml), checked against P
   timeout of its own and reads with PHP's `default_socket_timeout`, 60 seconds per read by default, and
   a network failure returns the same `false`
   as a missing avatar. Go makes a `HEAD` request with a 5 second default limit and redirects disabled,
-  and returns an error for a failed request. It makes one attempt, but Go's transport can send the
-  `HEAD` again when a connection it was reusing turns out to be closed. A client you supply with
-  `HTTPClient` keeps its own redirect and retry policy.
+  and returns an error for a failed request. With its own client one call is one request: it keeps no
+  connection alive. A client you supply with `HTTPClient` keeps its own redirect and retry policy.
 - **Status.** PHP searches the first status line for the text `200` and returns its offset, so a `5200`
   counts as found and a `500` as missing. Go returns `(true, nil)` for 200, `(false, nil)` for 404, and
   `ErrUnexpectedStatus` for any other status.
