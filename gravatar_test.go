@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -803,192 +802,68 @@ func TestExistsProtocolSwitchReturns(t *testing.T) {
 	}
 }
 
-// TestDottedLoopbackBypassesProxy checks that an IPv4 loopback address written
-// with the root dot reaches its host directly, as the canonical spelling does.
-// Go reads HTTP_PROXY once per process and bypasses it for the literal
-// 127.0.0.1 but not for "127.0.0.1.", so the probe, whose URL carries the
-// hash, was sent to the proxy instead. The base URL is left as written, and
-// the built-in transport asks the proxy selector about both spellings
-// (TestDottedAddressHonoursEveryNoProxyRule).
+// TestBaseURLRefusesDottedIPv4 checks that a base URL may not write an IPv4
+// address with the root dot, and why. Go does not resolve "127.0.0.1." as an
+// address, and every part of an HTTP client treats the written host as a
+// string: NO_PROXY is matched against it, so Go's own bypass for 127.0.0.1 did
+// not apply and the probe, whose URL carries the hash, went to the proxy; TLS
+// takes its name from it; and a proxy is chosen by it. Rewriting the address
+// broke a NO_PROXY rule written for the dotted form, and leaving it broke the
+// rules written for the plain one. So the spelling is refused, at the option,
+// where every client, the built-in one and a supplied one, is protected alike.
 //
-// The proxy settings are read once per process, so each probe runs in a child
-// process started by the test with the proxy variables set.
-func TestDottedLoopbackBypassesProxy(t *testing.T) {
-	if host := os.Getenv("GRAVATAR_TEST_PROXY_HOST"); host != "" {
-		// The child: one probe to the given base, with a parent-chosen proxy.
-		g, err := (Gravatar{}).With(BaseURL(host), Timeout(10*time.Second))
-		if err != nil {
-			fmt.Println("BASE-ERROR " + err.Error())
-			os.Exit(0)
-		}
-		ok, err := g.Exists(context.Background(), sampleEmail)
-		fmt.Printf("CHILD ok=%v err=%v\n", ok, err)
-		os.Exit(0)
-	}
-
-	type peer struct {
-		ln   net.Listener
-		hits atomic.Int32
-	}
-	start := func() *peer {
-		p := &peer{}
-		ln, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatalf("listen: %v", err)
-		}
-		p.ln = ln
-		t.Cleanup(func() { _ = p.ln.Close() })
-		go func() {
-			for {
-				conn, err := p.ln.Accept()
-				if err != nil {
-					return
-				}
-				go func(conn net.Conn) {
-					defer conn.Close()
-					br := bufio.NewReader(conn)
-					for {
-						if l, err := br.ReadString('\n'); err != nil || l == "\r\n" {
-							break
-						}
-					}
-					p.hits.Add(1)
-					_, _ = fmt.Fprint(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
-				}(conn)
-			}
-		}()
-		return p
-	}
-	mirror, proxy := start(), start()
-	_, port, _ := net.SplitHostPort(mirror.ln.Addr().String())
-
-	cmd := exec.Command(os.Args[0], "-test.run=^TestDottedLoopbackBypassesProxy$", "-test.v")
-	cmd.Env = append(os.Environ(),
-		"GRAVATAR_TEST_PROXY_HOST=http://127.0.0.1.:"+port+"/avatar",
-		"HTTP_PROXY=http://"+proxy.ln.Addr().String(),
-		"NO_PROXY=", "no_proxy=",
-	)
-	out, err := cmd.CombinedOutput()
-	for _, line := range strings.Split(string(out), "\n") {
-		if strings.HasPrefix(line, "CHILD") || strings.HasPrefix(line, "BASE-ERROR") {
-			t.Log(line)
+// A name keeps its root dot, which is its fully qualified form; an IPv6
+// literal is unaffected; and a fallback URL keeps its dot, because Gravatar
+// fetches that and not this package.
+func TestBaseURLRefusesDottedIPv4(t *testing.T) {
+	const want = "gravatar: invalid base URL: write an IPv4 address without the root dot"
+	for _, base := range []string{
+		"http://127.0.0.1./avatar",
+		"https://192.0.2.41./avatar",
+		"http://127.0.0.1.:8080/avatar",
+		"http://127.0.0.2.:8080/avatar",
+		"http://0.0.0.0./avatar",
+	} {
+		if _, err := (Gravatar{}).With(BaseURL(base)); err == nil || err.Error() != want {
+			t.Errorf("BaseURL(%q) = %v, want %q", base, err, want)
 		}
 	}
-	if err != nil {
-		t.Fatalf("child process: %v\n%s", err, out)
+	for _, base := range []string{
+		"http://127.0.0.1/avatar",
+		"http://example.com./avatar",
+		"http://[::1]/avatar",
+		"http://[::ffff:192.0.2.41]/avatar", // an IPv6 literal with an embedded address, in brackets
+	} {
+		// A root dot inside an IPv6 literal, "[::1.]", is not an address at all
+		// and url.Parse refuses it as malformed; it never reaches this rule.
+		if _, err := (Gravatar{}).With(BaseURL(base)); err != nil {
+			t.Errorf("BaseURL(%q) = %v, want accepted", base, err)
+		}
 	}
-	if mirror.hits.Load() != 1 || proxy.hits.Load() != 0 {
-		t.Fatalf("the mirror received %d probes and the proxy %d, want 1 and 0", mirror.hits.Load(), proxy.hits.Load())
+	if _, err := (Gravatar{}).With(Fallback("http://192.0.2.41./a.png")); err != nil {
+		t.Errorf("Fallback with the root dot = %v, want accepted: Gravatar fetches it", err)
 	}
 }
 
-// TestDottedAddressHonoursEveryNoProxyRule checks a base URL whose IPv4
-// address is written with the root dot, against every form of NO_PROXY rule
-// that names it. NO_PROXY is matched against the host as a string, and to Go
-// "192.0.2.41." is a hostname: a rule for the plain address, for a CIDR that
-// contains it, or for the dotted authority as written must all be honoured,
-// because each is a way a user writes "do not proxy this". Rewriting the
-// address would break the last, and leaving it alone would break the others.
-// So the base URL is kept as written and the built-in transport asks the
-// proxy selector about both spellings. With no rule the request is proxied,
-// as it would be for any host.
-//
-// It needs an address of this host that is not loopback, so it is skipped
-// where none can be found. The proxy settings are read once per process, so
-// each probe runs in a child process with the proxy variables set.
-func TestDottedAddressHonoursEveryNoProxyRule(t *testing.T) {
-	if base := os.Getenv("GRAVATAR_TEST_PROXY_BASE"); base != "" {
-		g, err := (Gravatar{}).With(BaseURL(base), Timeout(10*time.Second))
+// TestBaseURLHostIsNeverDotted checks the property the built-in client relies
+// on: no address that reaches a request is written with the root dot, so the
+// transport needs no hook for the proxy, for TLS or for dialing.
+func TestBaseURLHostIsNeverDotted(t *testing.T) {
+	for _, base := range []string{"127.0.0.1.", "192.0.2.41.", "example.com.", "127.0.0.1", "example.com"} {
+		g, err := (Gravatar{}).With(Secure(false), BaseURL("http://"+base+"/avatar"))
 		if err != nil {
-			fmt.Println("BASE-ERROR " + err.Error())
-			os.Exit(0)
+			continue // refused: a dotted IPv4 address
 		}
-		ok, err := g.Exists(context.Background(), sampleEmail)
-		fmt.Printf("CHILD ok=%v err=%v\n", ok, err)
-		os.Exit(0)
-	}
-	probe, err := net.Dial("udp", "192.0.2.1:9") // a documentation address: no packet is sent
-	if err != nil {
-		t.Skipf("no route to choose a non-loopback address: %v", err)
-	}
-	host := probe.LocalAddr().(*net.UDPAddr).IP.String()
-	_ = probe.Close()
-	if ip := net.ParseIP(host); ip == nil || ip.IsLoopback() || ip.To4() == nil {
-		t.Skipf("%q is loopback or not an IPv4 address; no address to test with", host)
-	}
-	parts := strings.Split(host, ".")
-
-	type peer struct {
-		ln   net.Listener
-		hits atomic.Int32
-	}
-	start := func(addr string) *peer {
-		p := &peer{}
-		ln, err := net.Listen("tcp4", addr)
+		u, err := g.URL(sampleEmail)
 		if err != nil {
-			t.Fatalf("listen on %s: %v", addr, err)
+			t.Fatalf("URL: %v", err)
 		}
-		p.ln = ln
-		t.Cleanup(func() { _ = p.ln.Close() })
-		go func() {
-			for {
-				conn, err := p.ln.Accept()
-				if err != nil {
-					return
-				}
-				go func(conn net.Conn) {
-					defer conn.Close()
-					br := bufio.NewReader(conn)
-					for {
-						if l, err := br.ReadString('\n'); err != nil || l == "\r\n" {
-							break
-						}
-					}
-					p.hits.Add(1)
-					_, _ = fmt.Fprint(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
-				}(conn)
-			}
-		}()
-		return p
-	}
-	// The mirror listens on every address of this host; the proxy counts what
-	// it is asked to carry.
-	mirror := start("0.0.0.0:0")
-	proxy := start("127.0.0.1:0")
-	_, port, _ := net.SplitHostPort(mirror.ln.Addr().String())
-
-	for _, c := range []struct{ rule, label string }{
-		{host, "the plain address"},
-		{host + ":" + port, "the plain address and port"},
-		{parts[0] + "." + parts[1] + "." + parts[2] + ".0/24", "a CIDR that contains it"},
-		{host + ".:" + port, "the dotted authority as written"},
-		{"", "no rule, so the request is proxied"},
-	} {
-		mirror.hits.Store(0)
-		proxy.hits.Store(0)
-		cmd := exec.Command(os.Args[0], "-test.run=^TestDottedAddressHonoursEveryNoProxyRule$", "-test.v")
-		cmd.Env = append(os.Environ(),
-			"GRAVATAR_TEST_PROXY_BASE=http://"+host+".:"+port+"/avatar",
-			"HTTP_PROXY=http://"+proxy.ln.Addr().String(),
-			"NO_PROXY="+c.rule,
-		)
-		out, err := cmd.CombinedOutput()
-		child := ""
-		for _, line := range strings.Split(string(out), "\n") {
-			if strings.HasPrefix(line, "CHILD") || strings.HasPrefix(line, "BASE-ERROR") {
-				child = line
-			}
+		host := u[len("http://"):]
+		if i := strings.IndexByte(host, '/'); i >= 0 {
+			host = host[:i]
 		}
-		if err != nil {
-			t.Fatalf("%s: child process: %v\n%s", c.label, err, out)
-		}
-		wantProxy := int32(1)
-		if c.rule != "" {
-			wantProxy = 0
-		}
-		if mirror.hits.Load() != 1-wantProxy || proxy.hits.Load() != wantProxy {
-			t.Errorf("with NO_PROXY=%q (%s): the mirror received %d probes and the proxy %d, want %d and %d; %s",
-				c.rule, c.label, mirror.hits.Load(), proxy.hits.Load(), 1-wantProxy, wantProxy, child)
+		if ip := net.ParseIP(strings.TrimSuffix(host, ".")); ip != nil && strings.HasSuffix(host, ".") {
+			t.Errorf("base %q: the URL carries the dotted address %q", base, host)
 		}
 	}
 }

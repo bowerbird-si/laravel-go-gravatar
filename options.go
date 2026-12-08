@@ -92,6 +92,11 @@ func Secure(on bool) Option {
 // ports. It accepts an internal address, such as a loopback or intranet one:
 // it chooses where the existence probe goes, so treat it as trusted
 // application configuration and never set it from a request.
+//
+// An IPv4 address must be written without the root dot: "127.0.0.1." is
+// refused with [ErrInvalidBaseURL]. Go does not resolve that spelling as an
+// address, and an HTTP client matches NO_PROXY, TLS and its proxy against the
+// host as written. A name may keep its root dot, as "example.com.".
 func BaseURL(u string) Option {
 	return Option{apply: func(cfg *config) error {
 		normalized, err := validateBaseURL(u)
@@ -332,6 +337,19 @@ func validateBaseURL(raw string) (string, error) {
 	if err := validateHostPort(parsed, ErrInvalidBaseURL); err != nil {
 		return "", err
 	}
+	// An IPv4 address may not be written with the root dot here. Go does not
+	// resolve "192.168.0.1." as an address, and every part of an HTTP client
+	// treats the written host as a string: NO_PROXY is matched against it, TLS
+	// takes its name from it, and a proxy is chosen by it. Rewriting the
+	// address would break a rule written for the dotted form, and leaving it
+	// would break a rule written for the plain one. So the spelling is
+	// refused, and the address is written without the dot. A fallback URL keeps
+	// the dot: Gravatar fetches that, not this package.
+	if host := parsed.Hostname(); strings.HasSuffix(host, ".") {
+		if ip := net.ParseIP(strings.TrimSuffix(host, ".")); ip != nil && ip.To4() != nil {
+			return "", fmt.Errorf("%w: write an IPv4 address without the root dot", ErrInvalidBaseURL)
+		}
+	}
 	// The path is a prefix written out in full, so it may hold no
 	// percent-escape. This is checked on the input as written: url.Parse has
 	// already decoded "a%2F" into Path by now, and an escaped slash would
@@ -384,7 +402,8 @@ func validateHostPort(parsed *url.URL, invalid error) error {
 	}
 	// A dotted-decimal IPv4 address, with or without the trailing root dot
 	// that a fully qualified name may carry, so "192.168.0.1." is accepted
-	// like "example.com.".
+	// like "example.com.". A base URL refuses that spelling after this rule;
+	// a fallback URL keeps it, because Gravatar fetches it.
 	if ip := strings.TrimSuffix(host, "."); net.ParseIP(ip) != nil && strings.Count(ip, ".") == 3 {
 		return nil
 	}

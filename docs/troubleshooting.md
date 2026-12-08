@@ -62,6 +62,10 @@ option error quotes the value it rejected, because a value can be anything and e
 - **A fallback URL with non-ASCII characters.** Percent-encode it first; the URL must be ASCII.
 - **A base URL with a query or a fragment.** A base URL is a host, optionally a port, and a path
   prefix. The path may be left out: `https://avatars.example.com` is accepted and used as `/`.
+- **An IPv4 address written with the root dot**, such as `http://127.0.0.1./avatar`. Write the
+  address without the dot. Go does not resolve that spelling as an address, and an HTTP client
+  matches `NO_PROXY`, TLS and its proxy against the host as written, so the spelling is refused rather
+  than rewritten.
 - **A base URL with a percent-escape in its path.** Write the characters themselves.
 
 ## `Exists` returns an error where PHP returned `false`
@@ -107,7 +111,8 @@ because a value can be a URL with a secret in it.
 - **`GRAVATAR_SECURE`, `GRAVATAR_FORCE_DEFAULT`**: `1`, `true`, `yes`, `on`, or the negative forms `0`,
   `false`, `no`, `off`, in any case.
 - **`GRAVATAR_HASH`**: `sha256` or `md5`.
-- **`GRAVATAR_BASE_URL`**: an http(s) URL with no query or fragment. The path may be left out.
+- **`GRAVATAR_BASE_URL`**: an http(s) URL with no query or fragment. The path may be left out, and
+  an IPv4 address is written without the root dot.
 - **`GRAVATAR_TIMEOUT`**: a Go duration such as `2s` or `500ms`; `0` turns the limit off.
 
 ## The URL shows a different avatar from PHP's

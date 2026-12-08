@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 )
@@ -239,18 +238,17 @@ const (
 var defaultHTTPClient = newDefaultHTTPClient()
 
 func newDefaultHTTPClient() *http.Client {
-	dialer := &net.Dialer{
-		Timeout:   30 * time.Second,
-		KeepAlive: 30 * time.Second,
-	}
+	// The standard transport settings, written out. Nothing here rewrites a
+	// host: the base URL's address is already a plain one, because BaseURL
+	// refuses an IPv4 address written with the root dot. So Go's own proxy
+	// selector sees the host as written, TLS takes its name from it, and the
+	// proxy's own address is dialed as it is written.
 	transport := &http.Transport{
-		// The proxy is chosen for the authority as the base URL wrote it, and
-		// again for the same address in its canonical form: a NO_PROXY rule is
-		// matched against the host as a string, so a rule written for either
-		// spelling is honoured (proxyForProbe). The address is dialled in its
-		// canonical form (dialDottedIPv4).
-		Proxy:                 proxyForProbe,
-		DialContext:           dialDottedIPv4(dialer),
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   30 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          1,
 		IdleConnTimeout:       90 * time.Second,
@@ -264,66 +262,6 @@ func newDefaultHTTPClient() *http.Client {
 			return http.ErrUseLastResponse
 		},
 	}
-}
-
-// dialDottedIPv4 dials as the dialer does, with an IPv4 address written with
-// the root dot, "127.0.0.1.", dialled in its canonical form. Go does not
-// resolve a dotted IPv4 literal, so the address as written would not connect;
-// and the base URL keeps the written form, because NO_PROXY is matched against
-// the host as a string, and a rule the user wrote for "192.0.2.41." must match
-// as much as one written for the plain address.
-func dialDottedIPv4(dialer *net.Dialer) func(context.Context, string, string) (net.Conn, error) {
-	return func(ctx context.Context, network, addr string) (net.Conn, error) {
-		if host, port, err := net.SplitHostPort(addr); err == nil && strings.HasSuffix(host, ".") {
-			if ip := net.ParseIP(strings.TrimSuffix(host, ".")); ip != nil && ip.To4() != nil {
-				addr = net.JoinHostPort(ip.String(), port)
-			}
-		}
-		return dialer.DialContext(ctx, network, addr)
-	}
-}
-
-// proxyForProbe is the probe's proxy selector: Go's http.ProxyFromEnvironment,
-// asked about the authority as the base URL wrote it and, for an IPv4 address
-// written with the root dot, about the same address in its canonical form.
-// NO_PROXY is matched against the host as a string, so "192.0.2.41." is a
-// hostname to it: a rule written for the plain address, or for a CIDR that
-// contains it, would not match, and the probe, whose URL carries the hash,
-// would be sent to the proxy against the user's rule. Go's own bypass for
-// 127.0.0.1 is such a rule. A bypass by either spelling is a bypass.
-func proxyForProbe(req *http.Request) (*url.URL, error) {
-	proxy, err := http.ProxyFromEnvironment(req)
-	if err != nil || proxy == nil {
-		return proxy, err
-	}
-	canonical, ok := canonicalIPv4Authority(req.URL.Host)
-	if !ok {
-		return proxy, nil
-	}
-	twin := req.Clone(req.Context())
-	twin.URL.Host = canonical
-	return http.ProxyFromEnvironment(twin)
-}
-
-// canonicalIPv4Authority reports the IPv4 address in hostport without its root
-// dot, when hostport is a dotted IPv4 address with or without a port.
-func canonicalIPv4Authority(hostport string) (string, bool) {
-	host := hostport
-	port := ""
-	if h, p, err := net.SplitHostPort(hostport); err == nil {
-		host, port = h, p
-	}
-	if !strings.HasSuffix(host, ".") {
-		return "", false
-	}
-	ip := net.ParseIP(strings.TrimSuffix(host, "."))
-	if ip == nil || ip.To4() == nil {
-		return "", false
-	}
-	if port != "" {
-		return net.JoinHostPort(ip.String(), port), true
-	}
-	return ip.String(), true
 }
 
 // Doer sends one HTTP request. *http.Client satisfies it. Implementations
