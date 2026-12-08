@@ -15,7 +15,7 @@ url, err := g.URL(email)
 // https://secure.gravatar.com/avatar/<hash>.jpg?s=200&d=mp&r=g
 ```
 
-Install the pre-release from the main branch.
+Install version 0.1.0.
 
 | If you want to… | Read |
 | --- | --- |

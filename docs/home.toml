@@ -1,6 +1,6 @@
 tagline = "Gravatar avatar URLs and existence checks for Go and Laravel for Go, ported from creativeorange/gravatar"
 lead = "Builds the URL of a user's Gravatar image from their email address, and checks whether an avatar exists. A Go port of `creativeorange/gravatar`, tested against 404 fixtures that the PHP package itself generates. With PHP's shipped settings it builds the same URL, and its existence check returns an error instead of PHP's `false` when Gravatar is unreachable."
-install = "go get github.com/bowerbird-si/laravel-go-gravatar@main"
+install = "go get github.com/bowerbird-si/laravel-go-gravatar@v0.1.0"
 
 [[feature]]
 title = "The same URLs as PHP"
