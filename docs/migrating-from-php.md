@@ -59,9 +59,9 @@ A `null` or empty value in PHP's configuration, which leaves the parameter out, 
 - `Fallback` accepts only Gravatar's seven classic default images, `404` and URLs; `mm` becomes `mp`.
   Newer images such as `initials` are rejected. See [Fallbacks](fallbacks.md).
 - A URL with every parameter left out ends at the hash, without PHP's trailing `?`.
-- Email validation differs from PHP in both directions. Go refuses domain literals, non-letter
-  Unicode, and some whitespace that PHP accepts; it accepts quoted strings anywhere in the local part
-  and a 63-byte domain label after another label, which PHP rejects. See
+- Email validation differs from PHP in both directions, and neither rule is a subset of the other.
+  Go refuses an embedded NUL, comments, domain literals, non-letter Unicode and some whitespace that
+  PHP accepts; it accepts several quoted forms and long domain labels that PHP refuses. See
   [Email validation](email-validation.md).
 - `secure` and `forceDefault` turn on only for the literal `true` in PHP; in Go they are typed booleans.
 

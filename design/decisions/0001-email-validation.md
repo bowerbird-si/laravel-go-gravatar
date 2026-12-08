@@ -17,17 +17,18 @@ produces a URL for an address nobody typed.
 
 ## Decision
 
-`validEmail` enforces a deliberate subset of what the standards allow, and differs from PHP in both
-directions. It is narrower than SMTP in two ways, on purpose: it refuses domain literals, which SMTP
-delivers to but almost no mail provider issues, and any character outside ASCII letters, digits,
-hyphens and dots, which SMTPUTF8 permits; non-ASCII letters are taken. It is narrower than PHP too,
-since PHP lets through what its lexer does not notice: NUL and other control characters, comments,
-backslash escapes, a quoted string glued to an unquoted atom (and `a""`, the one glued form PHP
-accepts), and some whitespace, such as a no-break space or an ideographic space. An ASCII space or tab
-fails in both. And it is wider than PHP, whose lexer cannot parse forms RFC 5322 allows: a quoted
-string anywhere among the atoms so long as it starts one, a quoted string ending in an escaped
-backslash, and the fix for #417, a 63-byte label that follows another. A quoted string has to start an
-atom, so `a."b"` is valid and `ab"cd"`, `a.b"c"` and `a""` are not. An empty quoted local part
+`validEmail` enforces a deliberate subset of what the mail standards allow, and differs from PHP in
+both directions; neither rule is a subset of the other. It is narrower than SMTP in two ways, on
+purpose: it refuses domain literals, which SMTP delivers to but almost no mail provider issues, and
+non-letter Unicode outside quotes, which SMTPUTF8 permits; non-ASCII letters are taken. It is narrower
+than PHP too, since PHP lets through what its lexer does not notice: an embedded NUL byte, the only
+control character it takes; comments; a backslash-escaped `@`; domain literals; non-letter Unicode; a
+domain label with a hyphen in the third or fourth position; and a no-break or ideographic space around
+the address. An ASCII space or tab fails in both. And it is wider than PHP, whose lexer cannot parse
+forms RFC 5322 allows: a quoted string anywhere among the atoms so long as it starts one, an empty
+quoted string glued to the end of an atom, a quoted string ending in an escaped backslash, a quoted
+emoji, and the fix for #417, a 63-byte label that follows another. A quoted string has to start an
+atom, so `a."b"` is valid and `ab"cd"` and `a.b"c"` are not, in both ports. An empty quoted local part
 (`""@example.com`) is valid in both. Lengths follow PHP: 254 bytes for the address, no rule for the
 local part, a domain of at most 253 bytes and labels of at most 63 bytes measured on the punycode
 form. Every case here was run through PHP 8.5.12 with Laravel 13.45; `docs/email-validation.md` lists

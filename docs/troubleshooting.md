@@ -105,9 +105,12 @@ because a value can be a URL with a secret in it.
 
 ## The URL shows a different avatar from PHP's
 
-- **The hash differs.** PHP's default is MD5 and this port's is SHA-256. Gravatar documents both
-  algorithms and served the MD5 URL when this was last checked, but this package makes no promise
-  about it: use `HashAlgorithm(MD5)` or `GRAVATAR_HASH=md5` only to keep hashes you already store.
+- **The hash differs.** PHP 1.0.26 and this port both hash with SHA-256, so a URL built from the same
+  address is the same. It differs when the address is not the same: PHP's `hashEmail()` hashes any
+  text it is given, while `Hash` here refuses an invalid address, and the rule for what is valid is
+  not identical (see [Email validation](email-validation.md)). Use `HashAlgorithm(MD5)` or
+  `GRAVATAR_HASH=md5` only for hashes you stored from an older integration that hashed with MD5; this
+  package does not promise that Gravatar keeps serving them.
 - **The fallback is wrong.** PHP stores the fallback on its singleton, so one call changes every later
   one. This port has no such state: apply the fallback per call with `Fallback`, or in the group.
 - **The size or rating is not yours.** Check the precedence, from weakest to strongest: built-in

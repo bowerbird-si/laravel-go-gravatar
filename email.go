@@ -63,31 +63,40 @@ func asciiLower(s string) string {
 // rule). It validates the original text; trimming and lowercasing happen only
 // when hashing.
 //
-// The rule is a deliberate subset of what the mail standards allow, and it differs
-// from PHP in both directions. It is narrower than SMTP in two ways that matter to
-// a real address: it refuses domain literals, such as a@[127.0.0.1], which SMTP
-// delivers to, and any character outside ASCII letters, digits, hyphens and dots,
-// which SMTPUTF8 permits (non-ASCII letters are taken).
+// The rule differs from PHP's in both directions, and neither is a subset
+// of the other. PHP applies Laravel's required|email, which only asks whether
+// egulias/email-validator's parser finds no error. Every case below was run
+// through PHP 8.5.12 with Laravel 13.45.
 //
-// Narrower than PHP, which lets these through because its parser finds no error:
+// PHP accepts and this refuses:
 //
-//   - NUL bytes and other control characters;
+//   - an embedded NUL byte. Of the control characters that is the only one
+//     PHP lets through: CR, LF and the rest fail in both;
 //   - comments, such as a(b)c@example.com;
-//   - backslash escapes outside a quoted string;
-//   - a quoted string glued to an unquoted atom, such as ab"cd"@example.com and
-//     a""@example.com, the last the one glued form PHP accepts;
-//   - some whitespace around the address: a no-break space or an ideographic
-//     space, which PHP accepts. An ASCII space or tab fails in both.
+//   - a backslash-escaped '@' outside a quoted string;
+//   - a no-break space, an em space or an ideographic space around the
+//     address. An ASCII space or tab fails in both;
+//   - domain literals, such as a@[127.0.0.1];
+//   - non-letter Unicode: fullwidth digits, and the dot alternatives;
+//   - a domain label with a hyphen in the third or fourth position, such as
+//     ab--cd, which IDNA refuses when the domain is converted to ASCII.
 //
-// Wider than PHP, whose lexer cannot parse these forms that RFC 5322 allows:
+// This accepts and PHP refuses, because PHP's lexer cannot parse a quoted
+// string that does not end the local part, and has a bug with long labels:
 //
-//   - a quoted string anywhere among the atoms, so long as it starts one, as in
-//     "a".b@example.com;
+//   - a quoted string anywhere among the atoms, so long as it starts one,
+//     as in "a".b@example.com;
+//   - an empty quoted string glued to the end of an atom. The other glued
+//     forms, such as ab"cd", fail in both;
 //   - a quoted string ending in an escaped backslash;
-//   - a 63-byte domain label that follows another, which PHP rejects for a bug
-//     (egulias/EmailValidator#417).
+//   - a quoted emoji or other symbol;
+//   - a 63-byte domain label that follows another, or ends the domain after
+//     a dot (egulias/EmailValidator#417).
 //
-// "Differences from PHP" in the README lists all of these.
+// It is narrower than SMTP in two ways that matter to a real address: it
+// refuses domain literals, which SMTP delivers to, and non-letter Unicode
+// outside quotes, which SMTPUTF8 permits. Non-ASCII letters are taken, in
+// both parts, as PHP takes them.
 //
 // The rules: valid UTF-8; at most 254 bytes; no control characters; a local
 // part and a domain separated by the first '@' outside quotes; a local part

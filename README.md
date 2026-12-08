@@ -124,17 +124,17 @@ A 404 also covers an avatar that exists but is rated above the configured maximu
 
 ### Email validation
 
-- **A deliberate subset, different from PHP in both directions.** PHP applies Laravel's `required|email`
-  rule, which only asks whether `egulias/email-validator`'s parser finds no error. Go refuses what that
-  rule lets through: NUL bytes and other control characters, comments (`a(b)c@example.com`), backslash
-  escapes, domain literals (`postmaster@[127.0.0.1]`), non-letter Unicode such as fullwidth digits and
-  the dot alternatives `。｡．·․`, and some whitespace a no-break space, or an ideographic space before
-  the address that PHP accepts. Go also refuses `a""@example.com`, the one glued quoted form PHP
-  accepts. An ASCII space or tab around the address fails in both.
-- **More permissive on what PHP's lexer cannot parse.** Go follows RFC 5322 where PHP's validator falls
-  short: a quoted string may sit anywhere among the atoms so long as it starts one, as in
-  `"a".b@example.com`; it may end in an escaped backslash; and a 63-byte domain label may follow
-  another label, which PHP rejects for a bug
+- **Different from PHP in both directions, and neither a subset of the other.** PHP applies Laravel's
+  `required|email` rule, which only asks whether `egulias/email-validator`'s parser finds no error.
+  PHP lets through an embedded NUL byte (the only control character it takes), comments such as
+  `a(b)c`, a backslash-escaped `@`, domain literals such as `postmaster@[127.0.0.1]`, fullwidth digits
+  and the dot alternatives, a domain label with a hyphen in the third or fourth position, and a
+  no-break or ideographic space around the address. An ASCII space or tab fails in both.
+- **More permissive on what PHP's lexer cannot parse.** PHP cannot parse a quoted string that does not
+  end the local part, and has a bug with long labels. Go follows the RFC, so it accepts a quoted string
+  anywhere among the atoms so long as it starts one, such as a local part `"a".b`; an empty quoted string
+  glued to the end of an atom; a quoted string ending in an escaped backslash; a quoted emoji; and a
+  63-byte domain label that follows another label, which PHP rejects for a bug
   ([egulias/EmailValidator#417](https://github.com/egulias/EmailValidator/issues/417)).
 - **`Hash` validates.** PHP's private `hashEmail()` hashes anything. `Hash` validates the address
   first and returns `ErrInvalidEmail` for an invalid one, like `URL` and `Exists`.

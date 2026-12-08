@@ -37,6 +37,7 @@ func TestEmailValidation(t *testing.T) {
 		`"a".b."c"@example.com`:           true,
 		`"".""@example.com`:               true,
 		`"a\\"@example.com`:               true,
+		`"\U0001F600"@example.com`:        true, // a quoted emoji: PHP's lexer refuses it
 		"a@" + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + ".com": true,
 		"a@b." + strings.Repeat("c", 63):                                        true,
 		"a!#$%&'*+-/=?^_`{|}~@example.com":                                      true,
@@ -69,6 +70,8 @@ func TestEmailValidation(t *testing.T) {
 		`ab"cd"@example.com`:                    false, // a quoted string glued to an atom
 		`a.b"c"@example.com`:                    false,
 		`a""@example.com`:                       false, // PHP's lexer lets this one through
+		"someone@ab--cd.example":                false, // a hyphen in positions 3 and 4: IDNA refuses it, PHP takes it
+		"a@example.com\u2003":                   false, // an em space after the address: PHP takes it
 		"a@" + strings.Repeat("b", 64) + ".com": false,
 		"someone@😀.com":                         false,
 		"someone@example.com\u200b":             false, // zero-width space
@@ -79,6 +82,10 @@ func TestEmailValidation(t *testing.T) {
 		"a@b.com\x00":                           false,
 		"a\x1bb@example.com":                    false,
 		"a\x7fb@example.com":                    false,
+		"a\rb@example.com":                      false, // these fail in PHP too
+		"a\nb@example.com":                      false,
+		"a\x07b@example.com":                    false,
+		"a\x01b@example.com":                    false,
 		"a\x0bb@example.com":                    false,
 		"a@exam\x00ple.com":                     false,
 		"someone@xn--a.example":                 false,
