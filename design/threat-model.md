@@ -37,15 +37,18 @@ does, but does not defend against an operator who configures a hostile one.
 
 ## Controls
 
-- **The address never leaves the process.** `URL`, `Hash` and `Exists` send and return only the hash.
-  No error contains the address: `ErrInvalidEmail` has no detail, and every other error is built from
-  the option's kind, not its value where the value can be an address
-  (`gravatar_test.go::TestInvalidEmailError`).
-- **No caller-supplied string in a returned error.** The email address and its hash occur only in
-  the avatar URL. `ErrInvalidEmail` has no detail. `Exists` replaces a transport's error, whose message
-  can contain the request URL and so the hash, with one of three request errors that keep only the
-  context's cause. No option error quotes the value it rejected, because any string can be passed as a
-  rating, an extension, a port or a group name, including a hash, and an error ends up in a log.
+- **The address never leaves the process.** The only bytes of it that are sent, or written into a URL,
+  are its hash. `Hash` returns the hash to the caller by design; what no path does is put the address
+  itself into a request, an error or a log line. No error contains the address: `ErrInvalidEmail` has
+  no detail, and every other error is built from the option's kind, not its value where the value can
+  be an address (`gravatar_test.go::TestInvalidEmailError`).
+- **No caller-supplied string in a returned error.** The email address and its hash occur in the
+  avatar URL, which `Hash` also returns on request. `ErrInvalidEmail` has no detail. `Exists` replaces
+  a transport's error, whose message can contain the request URL and so the hash, with one of three
+  request errors that keep only the context's cause. No option error quotes the string it rejected,
+  because any string can be passed as a rating, an extension, a port or a group name, including a
+  hash, and an error ends up in a log. Two option errors quote a number, which cannot carry a secret:
+  the size, and the HTTP status of an unexpected answer.
   (`gravatar_test.go::TestInvalidEmailError`, `options_test.go::TestErrorsCarryNoCallerString`,
   `options_test.go::TestRequestErrorCategories`,
   `laravelgravatar/laravelgravatar_test.go::TestRequestErrorsCarryNoDigest`).
@@ -70,10 +73,12 @@ does, but does not defend against an operator who configures a hostile one.
   no whitespace, control character or backslash, and ASCII bytes only, so a space cannot end the value
   and start a parameter. A query string is encoded with PHP's escaping
   (`gravatar_test.go::TestInvalidOptions`, `gravatar_test.go::TestFallbackOptionsAndRFC1738Encoding`).
-- **The base URL cannot carry data.** It may not contain user information, a query, a fragment or an
-  opaque form; its scheme is http or https; and its path is a plain ASCII prefix with no percent-escape,
-  so the hash is always a path segment of its own and nothing in it is rewritten on the way out
-  (`options_test.go::TestOptionErrorSentinels`, `FuzzBaseURL`).
+- **A base URL is a destination and a path prefix, nothing more.** It may not contain user information,
+  a query, a fragment or an opaque form; its scheme is http or https; and its path is a plain ASCII
+  prefix with no percent-escape, so the hash is always a path segment of its own. The path is
+  configuration and goes to that host as written, with reserved characters percent-encoded by the URL
+  standard; it can hold whatever the application puts in it, so it must not be built from a request
+  and must not hold a secret (`options_test.go::TestOptionErrorSentinels`, `FuzzBaseURL`).
 - **A redirect is not followed.** The package's client disables redirects, so a 3xx answer is
   `ErrUnexpectedStatus` and the redirect target gets no request
   (`gravatar_test.go::TestExistsResponsesAndSequences`,
@@ -81,16 +86,29 @@ does, but does not defend against an operator who configures a hostile one.
   existence probe only: Gravatar fetches a URL fallback itself, outside the package's control. A client
   supplied with `HTTPClient` keeps its own policy; the option's documentation says so.
 - **The probe changes nothing and does not multiply.** `Exists` sends `HEAD`, with `d=404` and no
-  `forcedefault`. It makes one attempt and has no retry of its own, so a failing host cannot multiply
-  requests (`gravatar_test.go::TestExistsResponsesAndSequences`). One attempt is not always one request
-  on the wire: Go's transport can send the `HEAD` again when a connection it was reusing turns out to be
-  closed, which is safe for a request that changes nothing.
+  `forcedefault`. It calls the client once and has no retry loop of its own, so a failing host cannot
+  multiply requests (`gravatar_test.go::TestExistsResponsesAndSequences`). One call is not always one
+  request on the wire: Go's transport can send the `HEAD` again when a connection it was reusing turns
+  out to be closed, which is safe for a request that changes nothing.
 - **A probe is bounded in time, cooperatively.** Five seconds by default, or `Timeout`, and never later
   than the caller's own deadline (`gravatar_test.go::TestExistsTimeoutAndDeadline`). The limit works by
   cancelling the request, which stops the built-in client at its next network operation. It cannot
   preempt a client supplied with `HTTPClient` that ignores its context, and `Timeout(0)` removes it.
-  The response body is drained through a 4 KiB limit and closed. That is a cap on bytes read, not on
-  time: a peer that sends nothing holds the connection until the deadline ends the request.
+  The response body is read through a 4 KiB cap and closed on every path, including an error
+  (`gravatar_test.go::TestExistsClosesBodyOnError`). That is a cap on bytes read, not on time: a peer
+  that sends nothing holds the connection until the deadline ends the request.
+- **The built-in client owns its transport.** It is a copy of Go's default transport, so the proxy
+  settings are the standard ones from the environment. Any code can replace `http.DefaultTransport`; a
+  replacement receives no probe and never sees the request URL, which contains the hash
+  (`gravatar_test.go::TestProbeIgnoresDefaultTransport`). The copy is taken when this package is
+  initialised, so a replacement installed by an earlier `init` function supplies the settings. The
+  instance is still this package's own, and nothing can swap it afterwards.
+- **A redirect is a status, when the client returns one.** With the built-in client a 3xx answer is
+  `ErrUnexpectedStatus` and the redirect target gets no request. For a redirect whose `Location` cannot
+  be parsed, Go's client closes the body and returns no response with the error, so the result is
+  `ErrRequestFailed`: the probe did not succeed, and it followed nothing. A supplied `Doer` that
+  returns a response together with an error gets the response's status
+  (`gravatar_test.go::TestExistsRedirectWithUnusableLocation`).
 - **Malformed input is refused.** The email rule is a parser of untrusted input and has a fuzz target
   with a committed corpus (`FuzzValidEmail`). The fallback URL and base URL checks are parsers of
   configuration and are fuzzed the same way (`FuzzFallbackURL`, `FuzzBaseURL`), and so is the group

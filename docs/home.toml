@@ -1,5 +1,5 @@
 tagline = "Gravatar avatar URLs and existence checks for Go and Laravel for Go, ported from creativeorange/gravatar"
-lead = "Builds the URL of a user's Gravatar image from their email address, and checks whether an avatar exists. A Go port of `creativeorange/gravatar`, tested against 404 fixtures that the PHP package itself generates. It keeps PHP's URL byte for byte, and its existence check returns an error instead of PHP's `false` when Gravatar is unreachable."
+lead = "Builds the URL of a user's Gravatar image from their email address, and checks whether an avatar exists. A Go port of `creativeorange/gravatar`, tested against 404 fixtures that the PHP package itself generates. With PHP's shipped settings it builds the same URL, and its existence check returns an error instead of PHP's `false` when Gravatar is unreachable."
 install = "go get github.com/bowerbird-si/laravel-go-gravatar@main"
 
 [[feature]]
@@ -20,11 +20,11 @@ text = "Add groups such as `small` in code and select one with `Group`, with a p
 
 [[feature]]
 title = "An existence check that reports failure"
-text = "`Exists` sends one `HEAD` request, follows no redirect and retries nothing. A failed request is an error, never `false`, so a missing avatar and an unreachable Gravatar stay different."
+text = "`Exists` sends a `HEAD` request through the package's own client, which follows no redirect and has no retry loop. A failed request is an error, never `false`, so a missing avatar and an unreachable Gravatar stay different."
 
 [[feature]]
-title = "Nothing leaks into errors or logs"
-text = "No error carries the address, its hash, or a value you passed. The existence probe does not go through your application's HTTP client, so its credentials never reach Gravatar."
+title = "No address or hash in an error"
+text = "No error carries the address, its hash, or a string you passed. The existence probe does not go through your application's HTTP client, so its credentials never reach Gravatar."
 
 [[example]]
 title = "Build a URL"

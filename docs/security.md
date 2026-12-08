@@ -29,11 +29,12 @@ repository as [`design/threat-model.md`](https://github.com/bowerbird-si/laravel
 
 ## What the package guarantees
 
-**No error carries the address, the hash, or a value you passed.** `ErrInvalidEmail` has no detail.
+**No error carries the address, its hash, or a string you passed.** `ErrInvalidEmail` has no detail.
 `Exists` replaces the transport's error, which can contain the request URL and so the hash, with one
 of three errors that keep only the category: `ErrRequestCancelled`, `ErrRequestTimeout` or
-`ErrRequestFailed`. No option error quotes the value it rejected, because any string can be passed as a
-rating, an extension or a group name, including a hash, and errors end up in logs.
+`ErrRequestFailed`. No option error quotes a string it rejected, because any string can be passed as a
+rating, an extension or a group name, including a hash, and errors end up in logs. Two option errors do
+quote a number, which cannot carry a secret: the size, and the HTTP status of an unexpected answer.
 
 ```go
 _, err := g.Exists(ctx, email)
@@ -51,19 +52,27 @@ four values and the extension one of five. A fallback URL must have an http or h
 a path, and may hold no user information, whitespace, control character, backslash or non-ASCII byte,
 so nothing in it can end the value and start another parameter.
 
-**A base URL cannot carry data out.** It may hold no user information, query, fragment or percent-escape,
-and its host must be a valid name, IP address or bracketed literal. So the hash is always a path segment
-of its own, and the host cannot be spelled in an ambiguous form such as a hexadecimal or octal number.
+**A base URL is a destination and a path prefix, nothing more.** It may hold no user information,
+query, fragment or percent-escape, and its host must be a valid name, IP address or bracketed literal.
+So the hash is always a path segment of its own, and the host cannot be spelled in a form that
+different readers take differently, such as a hexadecimal or octal number. The path itself is yours:
+it is sent to that host as written, reserved characters percent-encoded, and it appears in every image
+URL. Do not put a secret in it.
 
 **The existence probe is isolated from your application's HTTP client.** Under Laravel for Go the probe
 does not go through it, so a global `Authorization` header, query parameters, a base URL and hooks never
 reach Gravatar. A loopback server sees exactly one `HEAD` with the package's own query, with all of those
 configured. See [Testing Exists](laravel.md#testing-exists) for how to test code that calls `Exists`.
 
-**The probe changes nothing and does not multiply.** It sends `HEAD` with `d=404`, makes one attempt and
-has no retry of its own. A redirect is not followed: a 3xx answer is `ErrUnexpectedStatus` and the
-redirect target gets no request. Each call has a 5 second limit by default, never later than your own
-deadline.
+**The probe changes nothing and does not multiply.** It sends `HEAD` with `d=404`, and calls the client
+once with no retry loop of its own. Go's transport may send the request again when a connection it was
+reusing turns out to be closed, which is safe for a request that changes nothing. A redirect is not
+followed: a 3xx answer is `ErrUnexpectedStatus` and the redirect target gets no request. Each call has a
+5 second limit by default, never later than your own deadline. A `false` also covers an avatar that
+exists but is rated above the configured maximum, which is how Gravatar answers `d=404`.
+
+These three hold for the package's own client. A client supplied with `HTTPClient` sets its own
+redirect and retry policy, and the limit cannot stop a client that ignores its context.
 
 **Values are immutable.** A `Gravatar` cannot change after it is built and is safe to use from many
 goroutines at once, so one request cannot alter what another sends.
