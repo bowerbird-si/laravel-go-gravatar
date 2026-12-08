@@ -1,7 +1,7 @@
 # laravel-go-gravatar
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-go-gravatar/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20404%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-gravatar) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-gravatar/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20404%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`creativeorange/gravatar`](https://github.com/brainpink/gravatar): build Gravatar avatar URLs
@@ -12,12 +12,12 @@ for Go.
 It follows creativeorange/gravatar 1.0.26, and its tests compare the output with fixtures that the PHP
 package generates. Where it differs from PHP, it says so below.
 
-**Status:** pre-release. Install from the main branch.
+**Status:** alpha, version 0.1.0.
 
 ## Quick start
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar@main
+go get github.com/bowerbird-si/laravel-go-gravatar@v0.1.0
 ```
 
 ```go
@@ -197,7 +197,7 @@ server, `HTTPClient` to send `Exists` through your own client, and `Timeout` to 
 ## Installation and configuration
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar@main
+go get github.com/bowerbird-si/laravel-go-gravatar@v0.1.0
 ```
 
 The [guide](docs/index.md) covers [getting started](docs/getting-started.md), [options](docs/options.md),
@@ -270,7 +270,6 @@ in [NOTICE](NOTICE). Email domains are checked with
 
 ## Status and licence
 
-Maintenance status: active. Pre-release, available from the main branch under the
-[MIT licence](LICENSE).
+Maintenance status: active. Version 0.1.0, an alpha, under the [MIT licence](LICENSE).
 
 Community package, not affiliated with Laravel.
