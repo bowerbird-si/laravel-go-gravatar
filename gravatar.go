@@ -261,6 +261,11 @@ func newDefaultHTTPClient() *http.Client {
 
 // Doer sends one HTTP request. *http.Client satisfies it. Implementations
 // passed to [HTTPClient] must be safe for concurrent use.
+//
+// When a Doer returns a response together with an error, the contract is that
+// the response's body is still open, so that [Gravatar.Exists] can close it;
+// a Doer that has already closed it should return no response, as http.Client
+// does. Exists never reads a body returned with an error.
 type Doer interface {
 	Do(*http.Request) (*http.Response, error)
 }
@@ -411,11 +416,12 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 
 	resp, err := cfg.client.Do(req)
 	if err != nil {
-		// Go's contract for http.Client is that a response returned with an
-		// error has its body already closed, so it is not touched. A Doer of
-		// another kind may return an open one: the error is still the result,
-		// and the body is closed unread.
-		if resp != nil && resp.Body != nil {
+		// http.Client closes the body itself before returning a response
+		// with an error, as when its CheckRedirect rejects a redirect: that
+		// body is not read or closed again. A Doer of any other kind may
+		// return an open body with an error. The contract for Doer is that
+		// such a body is still open, and Exists closes it unread.
+		if _, isClient := cfg.client.(*http.Client); !isClient && resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
 		return false, categorizeRequestError(err, ctx, reqCtx)

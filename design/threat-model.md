@@ -111,20 +111,29 @@ does, but does not defend against an operator who configures a hostile one.
   peer sends after a response ("Unsolicited response received on idle HTTP channel" quotes the
   bytes), so a mirror could put the digest into the process log while `Exists` succeeded. With
   keep-alives off the connection is closed as soon as its response is read
-  (`gravatar_test.go::TestProbeLogsNothingFromThePeer`). The proxy comes from `HTTP_PROXY`,
+  (`gravatar_test.go::TestProbeLogsNothingFromThePeer`). This holds for HTTP/2 as well, which the
+  transport negotiates over TLS: each probe uses a connection of its own
+  (`gravatar_test.go::TestProbeOneConnectionPerCallHTTP2`). The proxy comes from `HTTP_PROXY`,
   `HTTPS_PROXY` and `NO_PROXY`, as with any Go client: over plain HTTP a proxy sees the request URL,
   and with it the hash.
-- **An address is used in one spelling.** Go bypasses the proxy for the literal `127.0.0.1` and not for
-  `127.0.0.1.`, so a base URL written with the root dot sent the probe, and its hash, to the proxy
-  instead of to loopback. `BaseURL` now uses an IPv4 address in its canonical form; a name keeps its
-  root dot (`gravatar_test.go::TestDottedLoopbackBypassesProxy`).
+- **A loopback address is used in one spelling.** Go bypasses the proxy for the literal `127.0.0.1`
+  and not for `127.0.0.1.`, so a base URL written with the root dot sent the probe, and its hash, to
+  the proxy instead of to loopback. `BaseURL` now uses an IPv4 loopback address in its canonical form
+  (`gravatar_test.go::TestDottedLoopbackBypassesProxy`). No other address is rewritten: a `NO_PROXY`
+  rule is matched against the host as written, and removing the dot from a dotted non-loopback
+  address made a rule for it stop matching
+  (`gravatar_test.go::TestDottedNonLoopbackKeepsNoProxyRule`). A name keeps its root dot. Each of
+  these runs in a child process, because the proxy settings are read once per process.
 - **An error decides when a response comes with one.** `http.Client` returns no response with an
   error, and for a redirect whose `Location` cannot be parsed the result is `ErrRequestFailed`: the
   probe did not succeed, and it followed nothing
   (`gravatar_test.go::TestExistsRedirectWithUnusableLocation`). A supplied `Doer` may return a
   response together with an error. Its body is closed unread and the error decides: a 200 beside
   `context.DeadlineExceeded` is `ErrRequestTimeout`, not a success
-  (`gravatar_test.go::TestExistsClosesBodyOnError`).
+  (`gravatar_test.go::TestExistsClosesBodyOnError`). An `*http.Client` is the exception: it closes
+  the body itself before returning it with an error, as when its `CheckRedirect` rejects a redirect,
+  so `Exists` leaves that body alone and never closes it a second time
+  (`gravatar_test.go::TestExistsLeavesClientBodyToClient`).
 - **Malformed input is refused.** The email rule is a parser of untrusted input and has a fuzz target
   with a committed corpus (`FuzzValidEmail`). The fallback URL and base URL checks are parsers of
   configuration and are fuzzed the same way (`FuzzFallbackURL`, `FuzzBaseURL`), and so is the group

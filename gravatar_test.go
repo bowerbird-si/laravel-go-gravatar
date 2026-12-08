@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/fips140"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -523,6 +525,61 @@ func TestExistsClosesBodyOnError(t *testing.T) {
 	}
 }
 
+// TestExistsLeavesClientBodyToClient checks a supplied *http.Client whose
+// CheckRedirect rejects a redirect. Go's client reads a bounded part of the
+// body and closes it itself before returning the response with the error, so
+// Exists must neither read it nor close it again: a second Close is not
+// guaranteed to be safe. The one read and the one close are the client's own.
+func TestExistsLeavesClientBodyToClient(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "/elsewhere")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer srv.Close()
+
+	body := &readCountingBody{}
+	tripper := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if resp != nil && resp.Body != nil {
+			body.ReadCloser = resp.Body
+			resp.Body = body
+		}
+		return resp, err
+	})
+	client := &http.Client{
+		Transport: tripper,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errors.New("redirects are not allowed")
+		},
+	}
+	g, err := (Gravatar{}).With(HTTPClient(client), BaseURL(srv.URL+"/avatar"), Timeout(5*time.Second))
+	if err != nil {
+		t.Fatalf("With: %v", err)
+	}
+	if _, err := g.Exists(context.Background(), sampleEmail); !errors.Is(err, ErrRequestFailed) {
+		t.Fatalf("Exists = %v, want ErrRequestFailed", err)
+	}
+	if body.reads != 1 || body.closes != 1 {
+		t.Fatalf("the body was read %d times and closed %d times, want Go's own 1 and 1", body.reads, body.closes)
+	}
+}
+
+// readCountingBody counts the reads and closes of the body it wraps.
+type readCountingBody struct {
+	io.ReadCloser
+	reads, closes int
+}
+
+func (b *readCountingBody) Read(p []byte) (int, error) {
+	b.reads++
+	return b.ReadCloser.Read(p)
+}
+
+func (b *readCountingBody) Close() error {
+	b.closes++
+	return b.ReadCloser.Close()
+}
+
 // bodyAndError is a Doer that answers with a status, an open body and an
 // error together, as a supplied client may.
 type bodyAndError struct {
@@ -638,6 +695,57 @@ func TestProbeLogsNothingFromThePeer(t *testing.T) {
 	}
 }
 
+// TestProbeOneConnectionPerCallHTTP2 checks that the same holds for an HTTP/2
+// peer. The built-in transport asks for HTTP/2, as Go's default does, and
+// HTTP/2 multiplexes requests over one connection; DisableKeepAlives must
+// still reach it, or a mirror would keep one connection open across probes.
+// The transport here has the built-in one's settings and trusts the test's
+// certificate, which the built-in one has no reason to.
+func TestProbeOneConnectionPerCallHTTP2(t *testing.T) {
+	var connections atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	srv.EnableHTTP2 = true
+	srv.TLS = &tls.Config{
+		GetConfigForClient: func(*tls.ClientHelloInfo) (*tls.Config, error) {
+			connections.Add(1)
+			return nil, nil
+		},
+	}
+	srv.StartTLS()
+	defer srv.Close()
+
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+	transport := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          1,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		DisableKeepAlives:     true,
+		TLSClientConfig:       &tls.Config{RootCAs: pool},
+	}
+	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	g, err := (Gravatar{}).With(HTTPClient(client), Secure(false), BaseURL(srv.URL+"/avatar"), Timeout(5*time.Second))
+	if err != nil {
+		t.Fatalf("With: %v", err)
+	}
+	const probes = 4
+	for range probes {
+		if ok, err := g.Exists(context.Background(), sampleEmail); !ok || err != nil {
+			t.Fatalf("Exists = (%v, %v), want (true, nil)", ok, err)
+		}
+	}
+	if n := connections.Load(); n != probes {
+		t.Fatalf("%d probes used %d TLS connections, want %d: a connection was kept alive", probes, n, probes)
+	}
+}
+
 // TestExistsProtocolSwitchReturns checks that a peer answering 101 Switching
 // Protocols cannot hold Exists past its deadline. For a 101 Go hands the
 // switched connection over as the response body, and reading it is no
@@ -695,14 +803,17 @@ func TestExistsProtocolSwitchReturns(t *testing.T) {
 	}
 }
 
-// TestDottedLoopbackBypassesProxy checks that an IPv4 address written with
-// the root dot reaches its host directly, as the canonical spelling does.
+// TestDottedLoopbackBypassesProxy checks that an IPv4 loopback address written
+// with the root dot reaches its host directly, as the canonical spelling does.
 // Go reads HTTP_PROXY once per process and bypasses it for the literal
 // 127.0.0.1 but not for "127.0.0.1.", so the probe, whose URL carries the
-// hash, was sent to the proxy instead. BaseURL uses the canonical form.
+// hash, was sent to the proxy instead. BaseURL uses a loopback address in its
+// canonical form, and only a loopback address: any other address keeps its
+// dot, so that a NO_PROXY rule written for it still matches
+// (TestDottedNonLoopbackKeepsNoProxyRule).
 //
-// The proxy settings are read once per process, so the probe runs in a
-// child process started by this test with HTTP_PROXY set.
+// The proxy settings are read once per process, so each probe runs in a child
+// process started by the test with the proxy variables set.
 func TestDottedLoopbackBypassesProxy(t *testing.T) {
 	if host := os.Getenv("GRAVATAR_TEST_PROXY_HOST"); host != "" {
 		// The child: one probe to the given base, with a parent-chosen proxy.
@@ -769,6 +880,92 @@ func TestDottedLoopbackBypassesProxy(t *testing.T) {
 	}
 	if mirror.hits.Load() != 1 || proxy.hits.Load() != 0 {
 		t.Fatalf("the mirror received %d probes and the proxy %d, want 1 and 0", mirror.hits.Load(), proxy.hits.Load())
+	}
+}
+
+// TestDottedNonLoopbackKeepsNoProxyRule checks the other half of the rule: a
+// dotted address that is not loopback keeps its dot, so a NO_PROXY rule
+// written for that authority still matches and the probe is not sent to the
+// proxy. Canonicalising every dotted address would have removed the dot the
+// rule was written against.
+//
+// It needs an address of this host that is not loopback, so it is skipped
+// where none can be found. The probe runs in a child process, as above.
+func TestDottedNonLoopbackKeepsNoProxyRule(t *testing.T) {
+	if base := os.Getenv("GRAVATAR_TEST_PROXY_BASE"); base != "" {
+		g, err := (Gravatar{}).With(BaseURL(base), Timeout(10*time.Second))
+		if err != nil {
+			fmt.Println("BASE-ERROR " + err.Error())
+			os.Exit(0)
+		}
+		_, _ = g.Exists(context.Background(), sampleEmail)
+		os.Exit(0)
+	}
+	probe, err := net.Dial("udp", "192.0.2.1:9") // a documentation address: no packet is sent
+	if err != nil {
+		t.Skipf("no route to choose a non-loopback address: %v", err)
+	}
+	host := probe.LocalAddr().(*net.UDPAddr).IP.String()
+	_ = probe.Close()
+	if ip := net.ParseIP(host); ip == nil || ip.IsLoopback() {
+		t.Skipf("%q is loopback or not an address; no non-loopback address to test", host)
+	}
+
+	type peer struct {
+		ln   net.Listener
+		hits atomic.Int32
+	}
+	start := func(network, addr string) *peer {
+		p := &peer{}
+		ln, err := net.Listen(network, addr)
+		if err != nil {
+			t.Fatalf("listen on %s: %v", addr, err)
+		}
+		p.ln = ln
+		t.Cleanup(func() { _ = p.ln.Close() })
+		go func() {
+			for {
+				conn, err := p.ln.Accept()
+				if err != nil {
+					return
+				}
+				go func(conn net.Conn) {
+					defer conn.Close()
+					br := bufio.NewReader(conn)
+					for {
+						if l, err := br.ReadString('\n'); err != nil || l == "\r\n" {
+							break
+						}
+					}
+					p.hits.Add(1)
+					_, _ = fmt.Fprint(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+				}(conn)
+			}
+		}()
+		return p
+	}
+	// The mirror listens on every address of this host, so where the dotted
+	// address does resolve, the probe arrives there; the proxy counts what it
+	// is asked to carry.
+	mirror := start("tcp4", "0.0.0.0:0")
+	proxy := start("tcp4", "127.0.0.1:0")
+	_, port, _ := net.SplitHostPort(mirror.ln.Addr().String())
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestDottedNonLoopbackKeepsNoProxyRule$", "-test.v")
+	cmd.Env = append(os.Environ(),
+		"GRAVATAR_TEST_PROXY_BASE=http://"+host+".:"+port+"/avatar",
+		"HTTP_PROXY=http://"+proxy.ln.Addr().String(),
+		"NO_PROXY="+host+".:"+port,
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("child process: %v\n%s", err, out)
+	}
+	// Whether the dotted address resolves is the system's affair: on this
+	// box it does not, so the probe fails to connect. What must never happen
+	// is the request going to the proxy against the user's rule.
+	if n := proxy.hits.Load(); n != 0 {
+		t.Fatalf("the proxy received %d probes, want 0: the NO_PROXY rule for %q did not hold", n, host+".")
 	}
 }
 
