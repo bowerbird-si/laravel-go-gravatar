@@ -442,7 +442,7 @@ func TestExistsRedirectWithUnusableLocation(t *testing.T) {
 // body it is given. The threat model promises that every body is closed.
 func TestExistsClosesBodyOnError(t *testing.T) {
 	var closed bool
-	g, err := (Gravatar{}).With(HTTPClient(bodyOnErrorDoer{&closed}))
+	g, err := (Gravatar{}).With(HTTPClient(closeTrackingBody{&closed}))
 	if err != nil {
 		t.Fatalf("With: %v", err)
 	}
@@ -493,20 +493,20 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-type bodyOnErrorDoer struct{ closed *bool }
-
-func (d bodyOnErrorDoer) Do(*http.Request) (*http.Response, error) {
-	return &http.Response{
-		StatusCode: http.StatusFound,
-		Body:       closeTrackingBody{closed: d.closed},
-	}, errors.New("net/http: failed to parse Location header")
-}
-
+// closeTrackingBody is a body that records its close. It is also the Doer of
+// TestExistsClosesBodyOnError: it answers with itself and an error.
 type closeTrackingBody struct{ closed *bool }
 
 func (b closeTrackingBody) Read([]byte) (int, error) { return 0, io.EOF }
 
 func (b closeTrackingBody) Close() error { *b.closed = true; return nil }
+
+func (b closeTrackingBody) Do(*http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusFound,
+		Body:       b,
+	}, errors.New("net/http: failed to parse Location header")
+}
 
 func TestExistsTimeoutAndDeadline(t *testing.T) {
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
