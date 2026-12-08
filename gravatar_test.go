@@ -440,22 +440,51 @@ func TestExistsRedirectWithUnusableLocation(t *testing.T) {
 }
 
 // TestExistsClosesBodyOnError checks that a body is closed when a Doer
-// returns it together with an error. Go's own client never does: for a
-// redirect it cannot follow it closes the body and returns no response. A
-// supplied Doer may, so the contract for Doer is that Exists closes whatever
-// body it is given. The threat model promises that every body is closed.
+// returns it together with an error, and that the error decides. Go's own
+// client returns no response with an error, and closes the body before
+// returning one when its redirect policy fails; a supplied Doer may return
+// an open body, so the contract for Doer is that Exists closes whatever body
+// it is given, and reports the error rather than the status beside it.
 func TestExistsClosesBodyOnError(t *testing.T) {
-	var closed bool
-	g, err := (Gravatar{}).With(HTTPClient(closeTrackingBody{&closed}))
-	if err != nil {
-		t.Fatalf("With: %v", err)
+	cases := []struct {
+		name   string
+		status int
+		err    error
+		want   error
+	}{
+		{"a redirect with an error", http.StatusFound, errors.New("net/http: failed to parse Location header"), ErrRequestFailed},
+		{"200 with a passed deadline", http.StatusOK, context.DeadlineExceeded, ErrRequestTimeout},
+		{"404 with a cancelled context", http.StatusNotFound, context.Canceled, ErrRequestCancelled},
 	}
-	if _, err := g.Exists(context.Background(), sampleEmail); !errors.Is(err, ErrUnexpectedStatus) {
-		t.Fatalf("Exists = %v, want ErrUnexpectedStatus", err)
+	for _, c := range cases {
+		var closed bool
+		g, err := (Gravatar{}).With(HTTPClient(bodyAndError{status: c.status, err: c.err, closed: &closed}))
+		if err != nil {
+			t.Fatalf("With: %v", err)
+		}
+		ok, err := g.Exists(context.Background(), sampleEmail)
+		if ok || !errors.Is(err, c.want) {
+			t.Errorf("%s: Exists = (%v, %v), want an error matching %v", c.name, ok, err, c.want)
+		}
+		if !closed {
+			t.Errorf("%s: the body returned with the error was left open", c.name)
+		}
 	}
-	if !closed {
-		t.Error("the body returned with the error was left open")
-	}
+}
+
+// bodyAndError is a Doer that answers with a status, an open body and an
+// error together, as a supplied client may.
+type bodyAndError struct {
+	status int
+	err    error
+	closed *bool
+}
+
+func (d bodyAndError) Do(*http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: d.status,
+		Body:       closeTrackingBody{closed: d.closed},
+	}, d.err
 }
 
 // TestProbeIgnoresDefaultTransport checks that the built-in probe does not
@@ -558,24 +587,73 @@ func TestProbeLogsNothingFromThePeer(t *testing.T) {
 	}
 }
 
+// TestExistsProtocolSwitchReturns checks that a peer answering 101 Switching
+// Protocols cannot hold Exists past its deadline. For a 101 Go hands the
+// switched connection over as the response body, and reading it is no
+// longer bounded by the request's context. Exists reads the status first
+// and closes a protocol switch without reading it.
+func TestExistsProtocolSwitchReturns(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				br := bufio.NewReader(conn)
+				for {
+					if _, err := http.ReadRequest(br); err != nil {
+						return
+					}
+					_, _ = fmt.Fprint(conn, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n")
+					// Then hold the connection: nothing more is ever sent.
+					_, _ = br.Peek(1)
+				}
+			}(conn)
+		}
+	}()
+
+	const timeout = 30 * time.Millisecond
+	g, err := (Gravatar{}).With(BaseURL("http://"+ln.Addr().String()+"/avatar"), Timeout(timeout))
+	if err != nil {
+		t.Fatalf("With: %v", err)
+	}
+	type result struct {
+		ok  bool
+		err error
+	}
+	done := make(chan result, 1)
+	start := time.Now()
+	go func() {
+		ok, err := g.Exists(context.Background(), sampleEmail)
+		done <- result{ok, err}
+	}()
+	select {
+	case r := <-done:
+		if r.ok || !errors.Is(r.err, ErrUnexpectedStatus) {
+			t.Fatalf("Exists = (%v, %v), want (false, ErrUnexpectedStatus)", r.ok, r.err)
+		}
+	case <-time.After(20 * timeout):
+		t.Fatalf("Exists is still blocked %v after the call, with a %v timeout", time.Since(start).Round(time.Millisecond), timeout)
+	}
+}
+
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// closeTrackingBody is a body that records its close. It is also the Doer of
-// TestExistsClosesBodyOnError: it answers with itself and an error.
+// closeTrackingBody is a body that records its close.
 type closeTrackingBody struct{ closed *bool }
 
 func (b closeTrackingBody) Read([]byte) (int, error) { return 0, io.EOF }
 
 func (b closeTrackingBody) Close() error { *b.closed = true; return nil }
-
-func (b closeTrackingBody) Do(*http.Request) (*http.Response, error) {
-	return &http.Response{
-		StatusCode: http.StatusFound,
-		Body:       b,
-	}, errors.New("net/http: failed to parse Location header")
-}
 
 func TestExistsTimeoutAndDeadline(t *testing.T) {
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

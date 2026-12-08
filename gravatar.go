@@ -394,26 +394,35 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 	req.Header.Set("User-Agent", userAgent)
 
 	resp, err := cfg.client.Do(req)
-	if resp != nil {
-		// The body is closed on every path, including an error: a client
-		// returns a response together with an error when a redirect cannot
-		// be followed, and a Doer may do the same.
-		if resp.Body != nil {
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHeadDrainSize))
+	if err != nil {
+		// Go's contract for http.Client is that a response returned with an
+		// error has its body already closed, so it is not touched. A Doer of
+		// another kind may return an open one: the error is still the result,
+		// and the body is closed unread.
+		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		if err != nil && resp.StatusCode >= 100 && resp.StatusCode <= 599 {
-			// The server answered and the client could not use the answer,
-			// as for a redirect with an unusable Location. That is a status
-			// the probe does not accept, not a failed request.
-			return false, fmt.Errorf("%w: HTTP %d", ErrUnexpectedStatus, resp.StatusCode)
-		}
-	}
-	if err != nil {
 		return false, categorizeRequestError(err, ctx, reqCtx)
 	}
 	if resp == nil {
 		return false, fmt.Errorf("%w: nil response", ErrUnexpectedStatus)
+	}
+	// The status is read before the body. A 101 Switching Protocols answer
+	// makes Go hand the switched connection over as the body, and reading it
+	// is no longer bounded by the request's context: a peer that answers 101
+	// and then stays silent could hold Exists past its deadline. So a
+	// protocol switch is closed without being read.
+	if resp.StatusCode == http.StatusSwitchingProtocols {
+		if resp.Body != nil {
+			_ = resp.Body.Close()
+		}
+		return false, fmt.Errorf("%w: HTTP %d", ErrUnexpectedStatus, resp.StatusCode)
+	}
+	if resp.Body != nil {
+		// A cap on bytes read, not on time: a peer that sends nothing holds
+		// the connection until the deadline ends the request.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHeadDrainSize))
+		_ = resp.Body.Close()
 	}
 
 	switch resp.StatusCode {
