@@ -12,12 +12,12 @@ for Go.
 It follows creativeorange/gravatar 1.0.26, and its tests compare the output with fixtures that the PHP
 package generates. Where it differs from PHP, it says so below.
 
-**Status:** alpha, version 0.1.0.
+**Status:** alpha, version 0.2.0.
 
 ## Quick start
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar@v0.1.0
+go get github.com/bowerbird-si/laravel-go-gravatar@v0.2.0
 ```
 
 ```go
@@ -197,7 +197,7 @@ server, `HTTPClient` to send `Exists` through your own client, and `Timeout` to 
 ## Installation and configuration
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar@v0.1.0
+go get github.com/bowerbird-si/laravel-go-gravatar@v0.2.0
 ```
 
 The [guide](docs/index.md) covers [getting started](docs/getting-started.md), [options](docs/options.md),
@@ -270,6 +270,6 @@ in [NOTICE](NOTICE). Email domains are checked with
 
 ## Status and licence
 
-Maintenance status: active. Version 0.1.0, an alpha, under the [MIT licence](LICENSE).
+Maintenance status: active. Version 0.2.0, an alpha, under the [MIT licence](LICENSE).
 
 Community package, not affiliated with Laravel.
