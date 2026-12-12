@@ -231,9 +231,9 @@ tests = [
 
 [[ability]]
 id = "gravatar.fallback.url.scheme"
-upstream = "filter_var(FILTER_VALIDATE_URL) accepts any scheme, user information and malformed URLs"
+upstream = "filter_var(FILTER_VALIDATE_URL) accepts file, ftp and custom schemes, user information and malformed path escaping"
 status = "diverged"
-reason = "filter_var(FILTER_VALIDATE_URL) accepts any scheme, user information and malformed URLs, so a configured fallback can be javascript: or file: or carry a password. Fallback accepts only http and https URLs with a host and a path, without user information, whitespace, control characters or non-ASCII bytes."
+reason = "filter_var(FILTER_VALIDATE_URL) accepts file, ftp and custom schemes, user information and malformed path escaping, so a configured fallback can be javascript: or file: or carry a password. Fallback accepts only http and https URLs with a host and a path, without user information, whitespace, control characters or non-ASCII bytes."
 core = true
 tests = [
   "gravatar_test.go::TestInvalidOptions",
@@ -400,7 +400,7 @@ tests = [
 id = "gravatar.email.validate"
 upstream = "checkEmail(): Laravel's required|email rule with egulias/email-validator"
 status = "diverged"
-reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, and neither rule is a subset of the other. Go refuses what PHP lets through: an embedded NUL byte (the only control character PHP takes), comments, a backslash-escaped @, domain literals, non-letter Unicode, a domain label with a hyphen in the third or fourth position, and a no-break or ideographic space around the address. Go accepts what PHP's lexer cannot parse: a quoted string anywhere among the atoms so long as it starts one, an empty quoted string glued to the end of an atom, a quoted string ending in an escaped backslash, a quoted emoji, and a 63-byte domain label that follows another (egulias/EmailValidator#417). Every case was checked against PHP 8.5.12."
+reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, and neither rule is a subset of the other. Go refuses what PHP lets through: an embedded NUL byte, a backslash-escaped tab inside quotes, an empty quoted string glued to an atom, comments, a backslash-escaped @, domain literals, non-letter Unicode, a domain label with a hyphen in the third or fourth position, and a no-break, em or ideographic space around the address. Go accepts what PHP's lexer cannot parse: a quoted string anywhere among the atoms so long as it starts one, a quoted string ending in an escaped backslash, a quoted emoji, and a 63-byte domain label that follows another (egulias/EmailValidator#417). Every case was checked against PHP 8.5.12."
 core = true
 tests = [
   "email_test.go::TestEmailValidation",

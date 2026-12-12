@@ -133,7 +133,7 @@ func TestRequestErrorCategories(t *testing.T) {
 		if !errors.Is(got, tc.want) {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
-		if tc.timeout != errors.Is(got, context.DeadlineExceeded) && tc.name != "deadline" && tc.name != "client timeout" && tc.name != "wrapped client timeout" {
+		if tc.timeout != errors.Is(got, context.DeadlineExceeded) {
 			t.Errorf("%s: DeadlineExceeded match = %v", tc.name, !tc.timeout)
 		}
 		for _, formatted := range []string{got.Error(), fmt.Sprintf("%v", got), fmt.Sprintf("%+v", got)} {

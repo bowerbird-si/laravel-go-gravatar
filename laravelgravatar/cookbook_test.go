@@ -2,8 +2,11 @@ package laravelgravatar_test
 
 import (
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -93,14 +96,43 @@ func cookbookRoutes(slowBase string) laravel.Routes {
 	}}
 }
 
-// Two views, as the page shows them: the first recipe names no group, and
-// the group recipe adds the name.
-func cookbookViews() fstest.MapFS {
-	return fstest.MapFS{
-		// resources/views/profile.html, as the page shows it
-		"profile.html": {Data: []byte(`<img src="{{gravatar .Email}}">`)},
-		"groups.html":  {Data: []byte(`<img src="{{gravatar .Email "small"}}">`)},
+// readCookbook makes the printed templates and expected URLs test inputs.
+func readCookbook(t *testing.T) string {
+	t.Helper()
+	doc, err := os.ReadFile("../docs/cookbook.md")
+	if err != nil {
+		t.Fatal(err)
 	}
+	return string(doc)
+}
+
+func cookbookOutput(t *testing.T, doc, section, prefix string) string {
+	t.Helper()
+	_, body, ok := strings.Cut(doc, "## "+section+"\n")
+	if ok {
+		body, _, _ = strings.Cut(body, "\n## ")
+		for line := range strings.SplitSeq(body, "\n") {
+			if strings.HasPrefix(line, prefix) {
+				return strings.ReplaceAll(strings.TrimPrefix(line, "// "), "<hash>", sampleSHA256)
+			}
+		}
+	}
+	t.Fatalf("no output beginning with %q in cookbook section %q", prefix, section)
+	return ""
+}
+
+func cookbookViews(t *testing.T, doc string) fstest.MapFS {
+	t.Helper()
+	views := fstest.MapFS{}
+	for _, name := range []string{"profile.html", "groups.html"} {
+		_, after, ok := strings.Cut(doc, "<!-- resources/views/"+name+" -->\n")
+		body, _, closed := strings.Cut(after, "\n```")
+		if !ok || !closed || body == "" {
+			t.Fatalf("missing cookbook view %s", name)
+		}
+		views[name] = &fstest.MapFile{Data: []byte(body)}
+	}
+	return views
 }
 
 // TestCookbookURLs checks each URL the cookbook prints.
@@ -110,13 +142,16 @@ func TestCookbookURLs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	views := cookbookViews()
+	doc := readCookbook(t)
+	views := cookbookViews(t, doc)
+	profile := cookbookOutput(t, doc, "Show an avatar in a server-rendered page", `<img src="https://`)
+	groupURL := cookbookOutput(t, doc, "Add a named group", "// https://")
+	inlineURL := cookbookOutput(t, doc, "Change a setting for one URL", "// https://")
 	client := laraveltest.New(t,
 		laravel.Options{Packages: []laravel.Package{pkg}, Views: views, Routes: cookbookRoutes("")},
 		laraveltest.Env(map[string]string{}), // no GRAVATAR_* variable is set
 	)
-	client.Get("/profile").AssertOK().AssertSee(
-		`<img src="https://www.gravatar.com/avatar/` + sampleSHA256 + `.jpg?s=80&amp;d=mp&amp;r=g">`)
+	client.Get("/profile").AssertOK().AssertSee(profile)
 
 	// "Add a named group", on the same default group.
 	pkg, err = pkg.WithGroup("small", gravatar.Size(40), gravatar.Fallback(gravatar.FallbackIdenticon))
@@ -128,22 +163,19 @@ func TestCookbookURLs(t *testing.T) {
 		laraveltest.Env(map[string]string{}),
 	)
 	// The group keeps the default group's settings it does not change: host and rating.
-	client.Get("/group?name=small").AssertOK().AssertSee(
-		"https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=40&d=identicon&r=g")
-	client.Get("/groups").AssertOK().AssertSee(
-		`<img src="https://www.gravatar.com/avatar/` + sampleSHA256 + `.jpg?s=40&amp;d=identicon&amp;r=g">`)
-	client.Get("/profile").AssertOK().AssertSee(
-		`<img src="https://www.gravatar.com/avatar/` + sampleSHA256 + `.jpg?s=80&amp;d=mp&amp;r=g">`)
+	client.Get("/group?name=small").AssertOK().AssertSee(groupURL)
+	client.Get("/groups").AssertOK().AssertSee(`<img src="` + html.EscapeString(groupURL) + `">`)
+	client.Get("/profile").AssertOK().AssertSee(profile)
 	client.Get("/group?name=nope").AssertOK().AssertSee("unknown-group")
 
 	// "Change a setting for one URL": the default rating is g.
-	client.Get("/inline").AssertOK().AssertSee(
-		"https://www.gravatar.com/avatar/" + sampleSHA256 + ".jpg?s=200&d=mp&r=g")
+	client.Get("/inline").AssertOK().AssertSee(inlineURL)
 
 	// "Build a URL in a handler": a redirect to the default URL, and an empty
 	// body for an address that is not valid.
 	res := client.Get("/avatar?email=" + sampleEmail)
-	if loc := res.Header.Get("Location"); loc != "https://www.gravatar.com/avatar/"+sampleSHA256+".jpg?s=80&d=mp&r=g" {
+	wantRedirect := html.UnescapeString(strings.TrimSuffix(strings.TrimPrefix(profile, `<img src="`), `">`))
+	if loc := res.Header.Get("Location"); loc != wantRedirect {
 		t.Errorf("Location = %q", loc)
 	}
 	client.Get("/avatar?email=not-an-address").AssertOK().AssertSee("")
@@ -173,8 +205,10 @@ func TestCookbookMirror(t *testing.T) {
 		laravel.Options{Packages: []laravel.Package{pkg}, Routes: cookbookRoutes("")},
 		laraveltest.Env(map[string]string{}),
 	)
-	client.Get("/inline?email=" + sampleEmail).AssertOK().AssertSee(
-		"https://avatars.example.com/avatar/" + sampleSHA256 + ".jpg?s=200&d=mp&r=g")
+	want := cookbookOutput(t, readCookbook(t), "Use a mirror or a test server", "https://")
+	if got := client.Get("/avatar?email=" + sampleEmail).Header.Get("Location"); got != want {
+		t.Errorf("mirror URL = %q, want %q", got, want)
+	}
 }
 
 // TestCookbookExistsUnreachable checks the recipe's unreachable branch: a

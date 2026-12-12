@@ -111,6 +111,10 @@ These two affect only `Exists`. A nil client and a negative timeout are `gravata
 Defaults: a built-in client that doesn't follow redirects, and 5 seconds. See
 [Checking that an avatar exists](exists.md).
 
+An `HTTPClient` wrapper that delegates to `*http.Client` must drop a response whose body the
+underlying client closed on error. Return `nil, err` in that case. When a custom `Doer` returns
+an open body together with an error, `Exists` closes the body without reading it.
+
 ## A URL with no parameters
 
 ```go

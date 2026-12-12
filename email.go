@@ -70,8 +70,9 @@ func asciiLower(s string) string {
 //
 // PHP accepts and this refuses:
 //
-//   - an embedded NUL byte. Of the control characters that is the only one
-//     PHP lets through: CR, LF and the rest fail in both;
+//   - an embedded NUL byte and a backslash-escaped tab inside quotes. Both
+//     reject the tested unquoted tab, CR, LF, ESC, DEL and U+0085 cases;
+//   - an empty quoted string glued to an atom, such as a""@example.com;
 //   - comments, such as a(b)c@example.com;
 //   - a backslash-escaped '@' outside a quoted string;
 //   - a no-break space, an em space or an ideographic space around the
@@ -86,8 +87,6 @@ func asciiLower(s string) string {
 //
 //   - a quoted string anywhere among the atoms, so long as it starts one,
 //     as in "a".b@example.com;
-//   - an empty quoted string glued to the end of an atom. The other glued
-//     forms, such as ab"cd", fail in both;
 //   - a quoted string ending in an escaped backslash;
 //   - a quoted emoji or other symbol;
 //   - a 63-byte domain label that follows another, or ends the domain after

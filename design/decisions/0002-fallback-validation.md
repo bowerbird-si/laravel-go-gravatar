@@ -5,9 +5,9 @@
 PHP has two paths for the fallback image, and neither checks much. The fluent `Gravatar::fallback()`
 maps `mm` to `mp`, accepts the seven names its source lists and any URL `filter_var` likes, and
 silently ignores anything else, including `404`. The configured `fallback` key is sent as it is, so
-`mm` stays `mm` and any string reaches Gravatar. The URL filter accepts every scheme, so a
-configuration can hold `javascript://a/b`, `file:///etc/passwd` or `ftp://h/a.jpg`, and user
-information, so a password can end up in a URL that is logged and sent to a third party.
+`mm` stays `mm` and any string reaches Gravatar. The URL filter accepts schemes such as
+`file`, `ftp` and custom schemes. It also accepts malformed path escaping and URLs with user
+information. A password in such a URL can reach logs and third parties.
 
 Gravatar has added default images since that list was written, among them `initials` and `color`.
 

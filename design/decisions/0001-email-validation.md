@@ -21,8 +21,8 @@ produces a URL for an address nobody typed.
 both directions; neither rule is a subset of the other. It is narrower than SMTP in two ways, on
 purpose: it refuses domain literals, which SMTP delivers to but almost no mail provider issues, and
 non-letter Unicode outside quotes, which SMTPUTF8 permits; non-ASCII letters are taken. It is narrower
-than PHP too, since PHP lets through what its lexer does not notice: an embedded NUL byte, the only
-control character it takes; comments; a backslash-escaped `@`; domain literals; non-letter Unicode; a
+than PHP too, since PHP lets through what its lexer does not notice: an embedded NUL byte, a backslash-escaped tab inside quotes,
+an empty quoted string glued to an atom; comments; a backslash-escaped `@`; domain literals; non-letter Unicode; a
 domain label with a hyphen in the third or fourth position; and a no-break or ideographic space around
 the address. An ASCII space or tab fails in both. And it is wider than PHP, whose lexer cannot parse
 forms RFC 5322 allows: a quoted string anywhere among the atoms so long as it starts one, an empty

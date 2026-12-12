@@ -6,6 +6,8 @@ The `laravelgravatar` subpackage sets up Gravatar for a whole Laravel for Go app
 
 ```go
 import (
+	"log"
+
 	"github.com/bowerbird-si/laravel-go-gravatar"
 	"github.com/bowerbird-si/laravel-go-gravatar/laravelgravatar"
 	"go.laravel.com"
@@ -44,7 +46,7 @@ The package reads these when the app starts:
 | `GRAVATAR_FORCE_DEFAULT` | A boolean, as for `GRAVATAR_SECURE` | `false` |
 | `GRAVATAR_EXTENSION` | `jpg`, `jpeg`, `png`, `gif`, `webp`, or `none` | `jpg` |
 | `GRAVATAR_HASH` | `sha256` or `md5` | `sha256` |
-| `GRAVATAR_BASE_URL` | An absolute `http` or `https` URL | `https://www.gravatar.com/avatar/` |
+| `GRAVATAR_BASE_URL` | An absolute `http` or `https` URL. Write IPv4 addresses without a root dot. | `https://www.gravatar.com/avatar/` |
 | `GRAVATAR_TIMEOUT` | A Go duration such as `2s`; `0s` turns the limit off | `5s` |
 
 `none` (in any case) leaves the parameter out. It stands in for PHP's empty or `null` setting, because
@@ -88,20 +90,20 @@ Each helper takes the request's context; a `*web.Request` is one.
 
 ```go
 route.Get("/profile", func(r *web.Request) *web.Response {
-	url, err := laravelgravatar.URL(r, user.Email)                     // the app's defaults
-	large, err := laravelgravatar.URL(r, user.Email, gravatar.Size(400)) // one call's override
-	small, err := laravelgravatar.Group(r, "small")                     // a named group
-	ok, err := laravelgravatar.Exists(r, user.Email)                    // see "Testing Exists"
-	// …
+	avatar, err := laravelgravatar.URL(r, r.URL.Query().Get("email"))
+	if err != nil {
+		return web.Text("")
+	}
+	return web.Redirect(avatar)
 })
 ```
 
 | Helper | Returns |
 | --- | --- |
 | `laravelgravatar.From(ctx)` | The app's default `gravatar.Gravatar` |
-| `laravelgravatar.Group(ctx, name)` | A named group; `""` or `"default"` give the defaults; an unknown name is `gravatar.ErrUnknownGroup` |
-| `laravelgravatar.URL(ctx, email, opts...)` | A URL with the defaults plus `opts` |
-| `laravelgravatar.Exists(ctx, email, opts...)` | An existence check with the defaults plus `opts` |
+| `laravelgravatar.Group(ctx, name)` | A named group. `"default"` gives the defaults. An empty or unknown name returns `gravatar.ErrUnknownGroup`. |
+| `laravelgravatar.URL(ctx, email, opts...)` | A URL with the defaults plus `opts`. For a named group, call `Group` and use its value. |
+| `laravelgravatar.Exists(ctx, email, opts...)` | An existence check with the defaults plus `opts`. For a named group, call `Group` and use its value. |
 
 `From` and `Group` panic when `ctx` has no application or the package isn't registered, as Laravel for
 Go's service lookup does.
@@ -128,8 +130,8 @@ settings, a global `Authorization` header, query parameters and hooks, and none 
 Gravatar. So `httpclienttest` fakes do not intercept the probe: it is sent by the package's own client.
 
 To test code that calls `Exists`, give the package a client of your own with `gravatar.HTTPClient`.
-It takes any type with a `Do(*http.Request) (*http.Response, error)` method, so a small stand-in is
-enough:
+The stand-in below records requests in a slice and is for serial calls only. A shared client
+must support concurrent calls.
 
 ```go
 // answers records each request and answers with the next status it was given.

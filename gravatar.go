@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -37,14 +38,22 @@ const (
 
 // Named fallback values for the Gravatar d query parameter.
 const (
+	// FallbackMysteryPerson selects the generic silhouette in PHP fallback settings.
 	FallbackMysteryPerson = "mp"
-	FallbackIdenticon     = "identicon"
-	FallbackMonsterID     = "monsterid"
-	FallbackWavatar       = "wavatar"
-	FallbackRetro         = "retro"
-	FallbackRobohash      = "robohash"
-	FallbackBlank         = "blank"
-	FallbackNotFound      = "404"
+	// FallbackIdenticon selects a geometric pattern generated from the hash.
+	FallbackIdenticon = "identicon"
+	// FallbackMonsterID selects a generated monster image.
+	FallbackMonsterID = "monsterid"
+	// FallbackWavatar selects a generated face.
+	FallbackWavatar = "wavatar"
+	// FallbackRetro selects a generated pixel-art face.
+	FallbackRetro = "retro"
+	// FallbackRobohash selects a generated robot.
+	FallbackRobohash = "robohash"
+	// FallbackBlank selects a transparent image.
+	FallbackBlank = "blank"
+	// FallbackNotFound asks Gravatar for HTTP 404 when no avatar exists.
+	FallbackNotFound = "404"
 )
 
 // Rating is the maximum content rating for an avatar (PHP maximumRating, r query parameter).
@@ -52,10 +61,14 @@ type Rating string
 
 // Supported Gravatar ratings.
 const (
-	RatingG  Rating = "g"
+	// RatingG allows avatars with the G rating.
+	RatingG Rating = "g"
+	// RatingPG allows avatars with a rating up to PG.
 	RatingPG Rating = "pg"
-	RatingR  Rating = "r"
-	RatingX  Rating = "x"
+	// RatingR allows avatars with a rating up to R.
+	RatingR Rating = "r"
+	// RatingX allows avatars with a rating up to X.
+	RatingX Rating = "x"
 )
 
 // Algorithm selects how a normalized email address is hashed.
@@ -269,15 +282,17 @@ func newDefaultHTTPClient() *http.Client {
 //
 // When a Doer returns a response together with an error, the contract is that
 // the response's body is still open, so that [Gravatar.Exists] can close it;
-// a Doer that has already closed it should return no response, as http.Client
-// does. Exists never reads a body returned with an error.
+// a Doer that has already closed it should return a nil response. Exists
+// recognizes a direct *http.Client, which owns its body on error. A wrapper
+// around that client must drop any response the client already closed before
+// returning the error. Exists never reads a body returned with an error.
 type Doer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
 // Gravatar holds immutable URL and existence-check settings. Its zero value
 // uses the upstream creativeorange/gravatar v1.0.26 defaults and is safe for
-// concurrent use. Do not compare Gravatar values with ==.
+// concurrent use. Gravatar is deliberately non-comparable.
 type Gravatar struct {
 	_           [0]func()
 	initialized bool
@@ -285,27 +300,27 @@ type Gravatar struct {
 }
 
 type config struct {
-	size         int
-	fallback     string
-	baseURL      string
-	rating       Rating
-	forceDefault bool
-	extension    string
-	algorithm    Algorithm
-	client       Doer
-	timeout      time.Duration
+	size            int
+	encodedFallback string
+	baseURL         string
+	rating          Rating
+	forceDefault    bool
+	extension       string
+	algorithm       Algorithm
+	client          Doer
+	timeout         time.Duration
 }
 
 func defaultConfig() config {
 	return config{
-		size:      DefaultSize,
-		fallback:  FallbackMysteryPerson,
-		baseURL:   PublicBaseURL,
-		rating:    RatingG,
-		extension: DefaultExtension,
-		algorithm: SHA256,
-		client:    defaultHTTPClient,
-		timeout:   DefaultTimeout,
+		size:            DefaultSize,
+		encodedFallback: FallbackMysteryPerson,
+		baseURL:         PublicBaseURL,
+		rating:          RatingG,
+		extension:       DefaultExtension,
+		algorithm:       SHA256,
+		client:          defaultHTTPClient,
+		timeout:         DefaultTimeout,
 	}
 }
 
@@ -400,7 +415,7 @@ func (g Gravatar) Exists(ctx context.Context, email string) (bool, error) {
 	}
 
 	probeCfg := cfg
-	probeCfg.fallback = FallbackNotFound
+	probeCfg.encodedFallback = FallbackNotFound
 	probeCfg.forceDefault = false
 	probeURL := buildURL(probeCfg, digest)
 
@@ -506,10 +521,11 @@ func buildURL(cfg config, digest string) string {
 	}
 
 	if cfg.size > 0 {
-		writeParam("s", fmt.Sprintf("%d", cfg.size))
+		var size [20]byte
+		writeParam("s", string(strconv.AppendInt(size[:0], int64(cfg.size), 10)))
 	}
-	if cfg.fallback != "" {
-		writeParam("d", phpURLEncode(cfg.fallback))
+	if cfg.encodedFallback != "" {
+		writeParam("d", cfg.encodedFallback)
 	}
 	if cfg.rating != "" {
 		writeParam("r", string(cfg.rating))
@@ -527,13 +543,18 @@ func buildURL(cfg config, digest string) string {
 func phpURLEncode(s string) string {
 	const hexDigits = "0123456789ABCDEF"
 	var b strings.Builder
-	b.Grow(len(s) + 8)
 	for i := range len(s) {
 		c := s[i]
 		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
 			c == '-' || c == '_' || c == '.' {
-			b.WriteByte(c)
+			if b.Cap() != 0 {
+				b.WriteByte(c)
+			}
 			continue
+		}
+		if b.Cap() == 0 {
+			b.Grow(len(s) + 8)
+			b.WriteString(s[:i])
 		}
 		if c == ' ' {
 			b.WriteByte('+')
@@ -542,6 +563,9 @@ func phpURLEncode(s string) string {
 		b.WriteByte('%')
 		b.WriteByte(hexDigits[c>>4])
 		b.WriteByte(hexDigits[c&0x0f])
+	}
+	if b.Cap() == 0 {
+		return s
 	}
 	return b.String()
 }

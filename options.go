@@ -15,7 +15,7 @@ import (
 const maxFallbackURLLen = 2048
 
 // Option configures a [Gravatar]. Construct options using the package's option
-// functions; a zero Option is invalid.
+// functions. Option is deliberately non-comparable. A zero Option is invalid.
 type Option struct {
 	apply func(*config) error
 }
@@ -55,7 +55,7 @@ func Fallback(value string) Option {
 		if err != nil {
 			return err
 		}
-		cfg.fallback = normalized
+		cfg.encodedFallback = phpURLEncode(normalized)
 		return nil
 	}}
 }
@@ -64,7 +64,7 @@ func Fallback(value string) Option {
 // image. PHP omits the parameter when the configured fallback is empty.
 func NoFallback() Option {
 	return Option{apply: func(cfg *config) error {
-		cfg.fallback = ""
+		cfg.encodedFallback = ""
 		return nil
 	}}
 }
@@ -198,8 +198,8 @@ func md5Available() (ok bool) {
 // context that [Timeout] cancels. It also receives the full request URL,
 // which contains the hash of the address, so a client that logs its
 // requests records that hash. The three request errors still keep the hash
-// out of what Exists returns, and the body of any response it returns is
-// closed by the package.
+// out of what Exists returns. See [Doer] for body ownership, including
+// wrappers that forward to an *http.Client.
 func HTTPClient(d Doer) Option {
 	return Option{apply: func(cfg *config) error {
 		if isNilDoer(d) {

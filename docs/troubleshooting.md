@@ -10,21 +10,22 @@ address was refused is not in it. The common causes:
 
 - **A domain literal**, such as `postmaster@[127.0.0.1]`. PHP accepts it and this port does not. Use a
   mailbox at a named domain.
-- **Non-letter Unicode**, such as fullwidth digits `１２３` or the dot alternatives `。｡．·․`. Only ASCII
-  letters, digits, hyphens and dots are taken outside the quoted local part.
+- **Non-letter Unicode**, such as fullwidth digits `１２３` or the dot alternatives `。｡．·․`. Non-ASCII letters are
+  allowed. Each domain label must also pass IDNA validation.
 - **Whitespace that PHP accepts.** A no-break space or an ideographic space before or after the address
   passes in PHP and fails here. Trim with `strings.TrimSpace` first; an ASCII space or tab already
   fails in both.
 - **`a""@example.com`.** An empty quoted string glued to an atom is the one such form PHP accepts, and
   this port refuses it.
-- **A control character, a comment such as `(note)`, or a backslash escape** such as `a\@example.com`.
-  PHP lets all three through.
+- **A control character, a comment such as `(note)`, or an unquoted backslash escape.** The
+  [email validation guide](email-validation.md) lists the exact cases PHP accepts.
 
 The whole list, each case checked against PHP, is in [Email validation](email-validation.md).
 
 ## `gravatar: unknown config group`
 
-`Group`, `URL` and `Exists` return `ErrUnknownGroup` when the name is not a configured group.
+`Group` and the `gravatar` view function return `ErrUnknownGroup` for an unknown name. The package-level
+`URL` and `Exists` helpers always use the default group.
 
 - **The name is spelled differently.** Names are case-sensitive: `thumbnail` and `Thumbnail` are two
   names.
@@ -74,11 +75,9 @@ This is a deliberate difference. PHP's `exists()` returns the same `false` for a
 server error, a failed request and a redirect, so an outage looks like "no avatar". This port returns
 `true` for 200, `false` with no error for 404, and an error for everything else.
 
-- **`ErrRequestTimeout`**: Gravatar did not answer within the limit, 5 seconds by default. Raise it with
-  `Timeout`, or treat it as "unknown" rather than as "no avatar".
 - **`ErrRequestCancelled`**: the caller's context was cancelled.
 - **`ErrRequestTimeout`**: a deadline passed: the caller's own, the `Timeout` option's, or a timeout
-  the client reported.
+  the client reported. The default probe limit is five seconds. Treat a timeout as an unknown result.
 - **`ErrUnexpectedStatus`**: a status other than 200 or 404. A redirect is one of these, because the
   probe follows none.
 - **`ErrRequestFailed`**: the connection failed.

@@ -58,6 +58,8 @@ A `null` or empty value in PHP's configuration, which leaves the parameter out, 
   or extension, a fallback URL that isn't `http` or `https`. PHP drops or passes most of them silently.
 - `Fallback` accepts only Gravatar's seven classic default images, `404` and URLs; `mm` becomes `mp`.
   Newer images such as `initials` are rejected. See [Fallbacks](fallbacks.md).
+- `BaseURL` takes an HTTP or HTTPS destination and path prefix. Write IPv4 addresses without a
+  root dot. Queries, fragments, user information and percent escapes are refused.
 - A URL with every parameter left out ends at the hash, without PHP's trailing `?`.
 - Email validation differs from PHP in both directions, and neither rule is a subset of the other.
   Go refuses an embedded NUL, comments, domain literals, non-letter Unicode and some whitespace that

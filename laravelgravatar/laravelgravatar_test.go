@@ -252,8 +252,10 @@ func TestInvalidEnvFailsStartupWithoutLeakingValues(t *testing.T) {
 		if !errors.Is(err, gravatar.ErrInvalidOption) {
 			t.Fatalf("case %d %v: err = %v, want ErrInvalidOption", i, vars, err)
 		}
-		if strings.Contains(err.Error(), "super-secret-password") {
-			t.Fatalf("case %d: startup error leaked the secret: %v", i, err)
+		for name, value := range vars {
+			if !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), value) {
+				t.Fatalf("case %d: startup error should name %s and redact its value: %v", i, name, err)
+			}
 		}
 	}
 }

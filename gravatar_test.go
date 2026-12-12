@@ -14,7 +14,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -99,8 +101,22 @@ func TestHashAlgorithmsAndNormalization(t *testing.T) {
 // package's tests with GODEBUG=fips140=only to see the first one exercised
 // for real, where New(HashAlgorithm(MD5)) then fails with ErrInvalidOption.
 func TestMD5RefusedWhenUnavailable(t *testing.T) {
+	if os.Getenv("GRAVATAR_TEST_STRICT_FIPS") == "1" {
+		if md5Available() {
+			t.Fatal("strict FIPS subprocess lets MD5 run")
+		}
+		if _, err := New(HashAlgorithm(MD5)); !errors.Is(err, ErrInvalidOption) {
+			t.Fatalf("strict FIPS New(MD5): %v", err)
+		}
+		return
+	}
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMD5Refused(WhenUnavailable|OutsideFIPSBypass)$")
+	cmd.Env = append(os.Environ(), "GODEBUG=fips140=only", "GRAVATAR_TEST_STRICT_FIPS=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("strict FIPS subprocess: %v\n%s", err, out)
+	}
 	if !md5Available() {
-		t.Skip("MD5 is not available in this process; the refusal is exercised by New(HashAlgorithm(MD5))")
+		return
 	}
 	// Here MD5 is available, so the option is accepted and the value can hash.
 	g, err := New(HashAlgorithm(MD5))
@@ -509,8 +525,8 @@ func TestExistsClosesBodyOnError(t *testing.T) {
 		{"404 with a cancelled context", http.StatusNotFound, context.Canceled, ErrRequestCancelled},
 	}
 	for _, c := range cases {
-		var closed bool
-		g, err := (Gravatar{}).With(HTTPClient(bodyAndError{status: c.status, err: c.err, closed: &closed}))
+		body := &readCountingBody{ReadCloser: io.NopCloser(strings.NewReader("untrusted response"))}
+		g, err := (Gravatar{}).With(HTTPClient(bodyAndError{status: c.status, err: c.err, body: body}))
 		if err != nil {
 			t.Fatalf("With: %v", err)
 		}
@@ -518,8 +534,8 @@ func TestExistsClosesBodyOnError(t *testing.T) {
 		if ok || !errors.Is(err, c.want) {
 			t.Errorf("%s: Exists = (%v, %v), want an error matching %v", c.name, ok, err, c.want)
 		}
-		if !closed {
-			t.Errorf("%s: the body returned with the error was left open", c.name)
+		if body.reads != 0 || body.closes != 1 {
+			t.Errorf("%s: read %d times, closed %d times; want zero reads and one close", c.name, body.reads, body.closes)
 		}
 	}
 }
@@ -584,13 +600,13 @@ func (b *readCountingBody) Close() error {
 type bodyAndError struct {
 	status int
 	err    error
-	closed *bool
+	body   io.ReadCloser
 }
 
 func (d bodyAndError) Do(*http.Request) (*http.Response, error) {
 	return &http.Response{
 		StatusCode: d.status,
-		Body:       closeTrackingBody{closed: d.closed},
+		Body:       d.body,
 	}, d.err
 }
 
@@ -702,7 +718,9 @@ func TestProbeLogsNothingFromThePeer(t *testing.T) {
 // certificate, which the built-in one has no reason to.
 func TestProbeOneConnectionPerCallHTTP2(t *testing.T) {
 	var connections atomic.Int32
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	protocols := make(chan string, 4)
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		protocols <- r.Proto
 		w.WriteHeader(http.StatusOK)
 	}))
 	srv.EnableHTTP2 = true
@@ -717,19 +735,8 @@ func TestProbeOneConnectionPerCallHTTP2(t *testing.T) {
 
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
-	transport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		ForceAttemptHTTP2:     true,
-		MaxIdleConns:          1,
-		IdleConnTimeout:       90 * time.Second,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ExpectContinueTimeout: 1 * time.Second,
-		DisableKeepAlives:     true,
-		TLSClientConfig:       &tls.Config{RootCAs: pool},
-	}
-	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
+	client := newDefaultHTTPClient()
+	client.Transport.(*http.Transport).TLSClientConfig = &tls.Config{RootCAs: pool}
 	g, err := (Gravatar{}).With(HTTPClient(client), Secure(false), BaseURL(srv.URL+"/avatar"), Timeout(5*time.Second))
 	if err != nil {
 		t.Fatalf("With: %v", err)
@@ -738,6 +745,9 @@ func TestProbeOneConnectionPerCallHTTP2(t *testing.T) {
 	for range probes {
 		if ok, err := g.Exists(context.Background(), sampleEmail); !ok || err != nil {
 			t.Fatalf("Exists = (%v, %v), want (true, nil)", ok, err)
+		}
+		if protocol := <-protocols; protocol != "HTTP/2.0" {
+			t.Fatalf("the probe negotiated %s, want HTTP/2.0", protocol)
 		}
 	}
 	if n := connections.Load(); n != probes {
@@ -849,21 +859,18 @@ func TestBaseURLRefusesDottedIPv4(t *testing.T) {
 // on: no address that reaches a request is written with the root dot, so the
 // transport needs no hook for the proxy, for TLS or for dialing.
 func TestBaseURLHostIsNeverDotted(t *testing.T) {
-	for _, base := range []string{"127.0.0.1.", "192.0.2.41.", "example.com.", "127.0.0.1", "example.com"} {
-		g, err := (Gravatar{}).With(Secure(false), BaseURL("http://"+base+"/avatar"))
+	for _, host := range []string{"example.com.", "127.0.0.1", "example.com"} {
+		g, err := (Gravatar{}).With(BaseURL("http://" + host + "/avatar"))
 		if err != nil {
-			continue // refused: a dotted IPv4 address
+			t.Fatalf("BaseURL(%q): %v", host, err)
 		}
-		u, err := g.URL(sampleEmail)
+		raw, err := g.URL(sampleEmail)
 		if err != nil {
 			t.Fatalf("URL: %v", err)
 		}
-		host := u[len("http://"):]
-		if i := strings.IndexByte(host, '/'); i >= 0 {
-			host = host[:i]
-		}
-		if ip := net.ParseIP(strings.TrimSuffix(host, ".")); ip != nil && strings.HasSuffix(host, ".") {
-			t.Errorf("base %q: the URL carries the dotted address %q", base, host)
+		u, err := url.Parse(raw)
+		if err != nil || u.Host != host || u.Scheme != "http" {
+			t.Errorf("URL = %q, err %v; want an http URL on %q", raw, err, host)
 		}
 	}
 }
@@ -873,11 +880,6 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // closeTrackingBody is a body that records its close.
-type closeTrackingBody struct{ closed *bool }
-
-func (b closeTrackingBody) Read([]byte) (int, error) { return 0, io.EOF }
-
-func (b closeTrackingBody) Close() error { *b.closed = true; return nil }
 
 func TestExistsTimeoutAndDeadline(t *testing.T) {
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -916,7 +918,16 @@ func TestExistsTimeoutAndDeadline(t *testing.T) {
 }
 
 func TestConcurrencySafety(t *testing.T) {
-	g, err := New(Size(128), Fallback(FallbackRetro))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead || r.URL.Query().Get("d") != "404" {
+			t.Errorf("probe = %s %s", r.Method, r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	g, err := New(Size(128), Fallback(FallbackRetro), BaseURL(srv.URL))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -935,6 +946,9 @@ func TestConcurrencySafety(t *testing.T) {
 					t.Errorf("URL: %v", err)
 					return
 				}
+			}
+			if ok, err := g.Exists(context.Background(), sampleEmail); !ok || err != nil {
+				t.Errorf("concurrent Exists = %v, %v", ok, err)
 			}
 		}()
 	}

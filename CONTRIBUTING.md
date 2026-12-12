@@ -4,8 +4,8 @@ Thank you for helping. Every kind of contribution is welcome: bug reports, repro
 parity cases, docs and typo fixes, and new features. Small pull requests are fine.
 
 The general guide is the kit's
-[CONTRIBUTING.md](https://github.com/bowerbird-si/package-kit/blob/23086d6ac61598f9590b1d93d0cfd0ee86e18a1d/CONTRIBUTING.md), and the rules
-are the [package standards](https://github.com/bowerbird-si/package-kit/blob/23086d6ac61598f9590b1d93d0cfd0ee86e18a1d/STANDARDS.md). This
+[CONTRIBUTING.md](https://github.com/bowerbird-si/package-kit/blob/2a186f65d569102ea4a8517762e17933a5cb3031/CONTRIBUTING.md), and the rules
+are the [package standards](https://github.com/bowerbird-si/package-kit/blob/2a186f65d569102ea4a8517762e17933a5cb3031/STANDARDS.md). This
 page adds what is specific to this package.
 
 ## AI-assisted contributions
@@ -27,13 +27,14 @@ You need git, Python 3.11 or newer and Go 1.27 or newer.
 
 This package follows creativeorange/gravatar, and PHP is the oracle:
 
-1. Add a case to `conformance/cases/` that shows PHP's behaviour.
-2. Regenerate the fixtures with `scripts/kit parity regenerate` (it needs Docker for the pinned PHP image)
-   and commit them. CI regenerates them again to check the result. If you can't run Docker, open the pull
-   request with the case and ask a maintainer to help.
-3. Make the Go change and its tests; mark the ability in `parity.toml`.
+1. Add PHP cases in the Rust port, which owns and regenerates the shared fixtures.
+2. Update the fixture source pin in `parity.toml` and copy the owner's fixtures with
+   `scripts/kit parity sync`.
+3. Make the Go change and its tests, then update the ability in `parity.toml`.
 
-Never edit generated fixtures by hand. See [conformance/README.md](conformance/README.md).
+In the Go runner, `replaceConfig` applies explicit
+clears for settings missing from a replaced PHP default group. Go applications request those
+clears themselves with options such as `NoFallback()` and `Size(0)`.
 
 ## Commits and pull requests
 

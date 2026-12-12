@@ -33,6 +33,9 @@ HEAD https://www.gravatar.com/avatar/<hash>.jpg?s=80&d=404&r=g
 User-Agent: laravel-go-gravatar
 ```
 
+A client supplied with `HTTPClient` receives this full URL, including the address hash. Its own
+logging and redirect policy determine where the URL goes.
+
 The maximum rating stays in the request, so Gravatar also answers 404 for an avatar that exists but is
 rated above it. To ask about every avatar, check with a copy that allows every rating:
 `g.With(gravatar.MaxRating(gravatar.RatingX))`.

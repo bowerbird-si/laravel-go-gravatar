@@ -50,7 +50,7 @@ laravel.Run(laravel.Options{
 	Packages: []laravel.Package{pkg},
 })
 
-// resources/views/profile.tmpl
+// resources/views/profile.html
 // <img src="{{gravatar .Email}}">
 '''
 

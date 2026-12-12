@@ -16,6 +16,8 @@ repository as [`design/threat-model.md`](https://github.com/bowerbird-si/laravel
   are for your own APIs and for no one else.
 - **Your network.** A request to a configured host must not become a way to reach an address you did
   not intend.
+- **The existence result.** It can reveal whether an address has a publicly visible avatar.
+- **Service availability.** A slow or malformed response can delay requests that wait for an avatar check.
 
 ## What the package checks
 
@@ -25,7 +27,8 @@ repository as [`design/threat-model.md`](https://github.com/bowerbird-si/laravel
 | A group name given to `WithGroup`, `Group` or the `gravatar` view function | Untrusted: a template can pass anything a request holds | `ErrInvalidGroupName` or `ErrUnknownGroup`; the name is not repeated |
 | Size, fallback, rating, extension, base URL, hash algorithm, client, timeout | Your configuration | The option's error; the value is not quoted |
 | `GRAVATAR_*` environment variables | Your deployment | Startup fails, naming the variable and not its value |
-| Gravatar's response status | A third party on the network | `ErrUnexpectedStatus`, or a request error |
+| Response status, headers and bytes | Untrusted network peer | The status determines the result. The built-in client declines redirects and closes the response. |
+| Environment proxy | Trusted deployment setting | `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` control the built-in client's route. |
 
 ## What the package guarantees
 
@@ -84,7 +87,9 @@ goroutines at once, so one request cannot alter what another sends.
 
 ## What is logged
 
-The package writes no log lines and has no telemetry.
+The package writes no log lines and has no telemetry. Tests exercise rejected redirects,
+transport errors and a peer sending extra response bytes. A plain HTTP proxy sees the full
+probe URL. A supplied client can log the URL or follow redirects according to its own policy.
 
 - An error from `Exists` logged by your application holds the category only, never the hash or the
   address.

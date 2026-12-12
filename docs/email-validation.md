@@ -34,8 +34,10 @@ refuses. Every case below was run through PHP 8.5.12 with Laravel 13.45 and thro
 
 - **Some whitespace around the address**: a no-break space (U+00A0), an em space (U+2003) or an
   ideographic space (U+3000), before or after it. An ASCII space or a tab fails in both.
-- **An embedded NUL byte.** Of the control characters, that is the only one PHP lets through: CR, LF,
-  BEL, DEL and the other C0 and C1 bytes fail in both.
+- **An embedded NUL byte or a backslash-escaped tab inside quotes.** Both validators reject the
+  tested unquoted tab, CR, LF, ESC, DEL and U+0085 cases.
+- **An empty quoted string glued to an atom**, as in `a""@example.com`. Go requires the quoted
+  string to be an atom of its own.
 - **Comments**, in the local part, in the domain, or standing alone: `a(b)c`, `example(b)`.
 - **A backslash-escaped `@`** in an unquoted local part, as in an address written `a` backslash `@`. A
   backslash before an ordinary character fails in both.
@@ -51,10 +53,8 @@ domain labels. Go follows RFC 5322 in both:
 
 - A quoted string anywhere among the atoms, so long as it starts one: a local part made of `"a"` then
   `b`, of `"a"` then `"b"`, or of `a` then `"b"` then `c`.
-- An empty quoted string glued to the end of an atom. This is the one glued form PHP refuses and Go
-  takes; the others, such as `ab"cd"`, fail in both.
 - A quoted string ending in an escaped backslash.
-- **A quoted emoji** or other symbol, which PHP's lexer refuses inside quotes.
+- **A quoted emoji**, such as `"😀"@example.com`, which PHP's lexer refuses inside quotes.
 - A 63-byte domain label that follows another label, or that ends the domain after a dot
   ([egulias/EmailValidator#417](https://github.com/egulias/EmailValidator/issues/417)). A single 63-byte
   label as the whole domain works in both.

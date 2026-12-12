@@ -1,6 +1,7 @@
 package gravatar
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -426,7 +427,11 @@ func call(t *testing.T, in fixtureInput, caseConfig json.RawMessage, base *Grava
 	}
 	// An inline array replaces each of the keys it names; the others keep the
 	// group's values.
-	if overrides, ok := phpOverrides(in.Inline); ok {
+	overrides, err := decodeGroup(in.Inline)
+	if err != nil {
+		t.Fatalf("malformed inline overrides: %v", err)
+	}
+	if len(overrides) != 0 {
 		if g, err = g.With(optionsFromPHP(overrides)...); err != nil {
 			return outcome{err: err}
 		}
@@ -457,7 +462,9 @@ func call(t *testing.T, in fixtureInput, caseConfig json.RawMessage, base *Grava
 // configured builds the Gravatar a call starts from: base when a sequence
 // carries one, else the default group of the case's configuration over the
 // shipped defaults. It also returns the configuration, each group as the
-// JSON the fixture holds for it.
+// JSON the fixture holds for it. replaceConfig models PHP replacing the whole
+// default group by inserting clear options. Go callers request those clears
+// explicitly with NoFallback, MaxRating(""), Extension("") and Size(0).
 func configured(in fixtureInput, caseConfig json.RawMessage, base *Gravatar) (map[string]json.RawMessage, Gravatar, error) {
 	raw := in.Config
 	if len(raw) == 0 {
@@ -505,15 +512,29 @@ func configured(in fixtureInput, caseConfig json.RawMessage, base *Gravatar) (ma
 	return config, g, err
 }
 
-// phpGroup decodes one configuration group. An empty array, and a missing
-// group used as the default, is a group with no settings.
+// decodeGroup reads a PHP array. JSON objects carry named keys. JSON lists
+// have only numeric keys, which no Gravatar setting reads.
 func decodeGroup(raw json.RawMessage) (map[string]any, error) {
-	m := map[string]any{}
-	if len(raw) == 0 || string(raw) == "[]" {
-		return m, nil
+	if len(raw) == 0 {
+		return nil, nil
 	}
-	err := json.Unmarshal(raw, &m)
-	return m, err
+	if !json.Valid(raw) {
+		return nil, errors.New("invalid configuration JSON")
+	}
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	switch array := value.(type) {
+	case map[string]any:
+		return array, nil
+	case []any:
+		return nil, nil
+	default:
+		return nil, errors.New("configuration must be a PHP array")
+	}
 }
 
 func unknownGroup(name string) error {
@@ -527,20 +548,6 @@ func (e *unknownGroupError) Error() string {
 }
 
 func (e *unknownGroupError) Is(target error) bool { return target == ErrUnknownGroup }
-
-// phpOverrides decodes an inline array. ok is false for an empty array, which
-// overrides nothing. PHP would throw a TypeError for a value that is neither
-// an array nor a group name; the fixtures have no such case.
-func phpOverrides(raw json.RawMessage) (map[string]any, bool) {
-	if len(raw) == 0 || string(raw) == "[]" {
-		return nil, false
-	}
-	m := map[string]any{}
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, false
-	}
-	return m, true
-}
 
 // optionsFromPHP maps the six keys of config/gravatar.php to this port's
 // options with the value PHP's config file holds for each, under PHP's own
@@ -581,8 +588,10 @@ func optionsFromPHP(m map[string]any) []Option {
 
 // phpInt returns the integer v when it is one, else 0, which leaves s out.
 func phpInt(v any) int {
-	if n, ok := v.(float64); ok && n == float64(int(n)) {
-		return int(n)
+	if n, ok := v.(json.Number); ok {
+		if integer, err := strconv.Atoi(n.String()); err == nil {
+			return integer
+		}
 	}
 	return 0
 }
@@ -594,8 +603,13 @@ func phpTruthy(v any) bool {
 		return false
 	case bool:
 		return x
-	case float64:
-		return x != 0
+	case json.Number:
+		n, _ := x.Float64()
+		return n != 0
+	case []any:
+		return len(x) != 0
+	case map[string]any:
+		return len(x) != 0
 	case string:
 		return x != "" && x != "0"
 	default:
@@ -614,11 +628,16 @@ func phpText(v any) string {
 			return "1"
 		}
 		return ""
-	case float64:
-		return strconv.FormatFloat(x, 'f', -1, 64)
+	case json.Number:
+		if n, err := x.Int64(); err == nil {
+			return strconv.FormatInt(n, 10)
+		}
+		n, _ := x.Float64()
+		return strconv.FormatFloat(n, 'G', 14, 64)
+	case []any, map[string]any:
+		return "Array"
 	default:
-		b, _ := json.Marshal(x)
-		return string(b)
+		return ""
 	}
 }
 
@@ -716,4 +735,25 @@ func (d *scriptedDoer) Do(req *http.Request) (*http.Response, error) {
 		Body:       http.NoBody,
 		Request:    req,
 	}, nil
+}
+
+func TestFixturePHPArrayAndNumberTypes(t *testing.T) {
+	group, err := decodeGroup(json.RawMessage(`{"size":200.0,"integer":200,"numeric_string":"200","empty":[],"assoc":{"x":1},"list":[false]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if phpInt(group["size"]) != 0 || phpInt(group["integer"]) != 200 || phpInt(group["numeric_string"]) != 0 {
+		t.Errorf("PHP integer conversion lost a value's type: %v", group)
+	}
+	if phpTruthy(group["empty"]) || !phpTruthy(group["assoc"]) || !phpTruthy(group["list"]) {
+		t.Errorf("PHP array truthiness: %v", group)
+	}
+	if phpText(group["list"]) != "Array" || phpText(group["assoc"]) != "Array" {
+		t.Errorf("PHP array string conversion: %v", group)
+	}
+	for _, raw := range []string{`{"size":`, `true`, `"bad"`, `{} {}`} {
+		if _, err := decodeGroup(json.RawMessage(raw)); err == nil {
+			t.Errorf("accepted a malformed group: %s", raw)
+		}
+	}
 }

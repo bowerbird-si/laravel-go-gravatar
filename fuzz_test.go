@@ -6,11 +6,14 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/net/idna"
 )
 
 // The fuzz targets feed untrusted input to each parser in the package. Their
@@ -41,6 +44,9 @@ func FuzzValidEmail(f *testing.F) {
 			f.Fatalf("the rule must accept %q", email)
 		}
 	}
+	for _, email := range mustAccept {
+		f.Add(email)
+	}
 	for _, seed := range []string{
 		"", "a", "@", "a@", "@b", "a@b@c",
 		"ab\"cd\"@example.com", "a.b\"c\"@example.com", "a\"\"@example.com",
@@ -55,108 +61,64 @@ func FuzzValidEmail(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, email string) {
-		valid := validEmail(email)
-		// URL and the rule agree, whichever the verdict.
-		_, err := Gravatar{}.URL(email)
-		if got := err == nil; got != valid {
-			t.Fatalf("validEmail(%q) = %v but URL err = %v", email, valid, err)
+		wantValid := emailOracle(email)
+		raw, err := (Gravatar{}).URL(email)
+		if got := validEmail(email); got != wantValid {
+			t.Fatalf("validEmail(%q) = %v, want %v", email, got, wantValid)
 		}
-		if !valid {
+		if !wantValid {
+			if !errors.Is(err, ErrInvalidEmail) || raw != "" {
+				t.Fatalf("URL(%q) = %q, %v; want ErrInvalidEmail", email, raw, err)
+			}
 			return
 		}
-
-		// Independent description of an accepted address, written from the
-		// rule and not with its helpers.
-		if len(email) > 254 || !utf8.ValidString(email) {
-			t.Fatalf("accepted an address that is over 254 bytes or not UTF-8: %q", email)
-		}
-		for _, r := range email {
-			if r < 0x20 || r == 0x7f || unicode.IsControl(r) {
-				t.Fatalf("accepted an address with control character %q", r)
+		normalized := strings.Map(func(r rune) rune {
+			if 'A' <= r && r <= 'Z' {
+				return r + 32
 			}
+			return r
+		}, strings.Trim(email, " \x00\x09\x0a\x0b\x0d"))
+		hash := sha256Hex(normalized)
+		if got, err := (Gravatar{}).Hash(email); err != nil || got != hash {
+			t.Fatalf("Hash(%q) = %q, %v; want %q", email, got, err, hash)
 		}
-		// The separator is the first '@' outside a quoted string, since a
-		// quoted local part may contain '@'.
-		at := -1
-		for i, inQuote := 0, false; i < len(email) && at < 0; i++ {
-			switch email[i] {
-			case '\\':
-				if inQuote {
-					i++
-				}
-			case '"':
-				inQuote = !inQuote
-			case '@':
-				if !inQuote {
-					at = i
-				}
-			}
-		}
-		if at <= 0 || at == len(email)-1 || strings.Contains(email[at+1:], "@") {
-			t.Fatalf("accepted an address whose '@' is not where the domain starts: %q", email)
-		}
-		local, domain := email[:at], email[at+1:]
-		if domain == "" || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") ||
-			strings.Contains(domain, "..") {
-			t.Fatalf("accepted a malformed domain: %q", domain)
-		}
-		for _, label := range strings.Split(domain, ".") {
-			if label == "" || strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
-				t.Fatalf("accepted a malformed domain label: %q", label)
-			}
-		}
-		// The local part is atoms separated by single dots, and a quoted string
-		// starts an atom and ends it. Everything inside quotes is allowed, so
-		// the structure is read with the quotes removed.
-		var atoms string
-		inQuote, escaped := false, false
-		for i := 0; i < len(local); i++ {
-			c := local[i]
-			switch {
-			case escaped:
-				escaped = false
-			case inQuote && c == '\\':
-				escaped = true
-			case c == '"':
-				inQuote = !inQuote
-				atoms += "Q" // one quoted string is one whole atom
-			case !inQuote:
-				atoms += string(c)
-			}
-		}
-		if inQuote || escaped {
-			t.Fatalf("accepted a local part with an unclosed quote or escape: %q", local)
-		}
-		if atoms == "" || strings.HasPrefix(atoms, ".") || strings.HasSuffix(atoms, ".") || strings.Contains(atoms, "..") {
-			t.Fatalf("accepted a malformed local part: %q", local)
-		}
-
-		// The URL is built from known parts: the default host, the path
-		// avatar/<hash>.jpg, and the query s=80&d=mp&r=g. Nothing of the
-		// address is in it. The parts are compared whole, so a local part that
-		// happens to be "gravatar" is not mistaken for a leak into the host.
-		want := sha256Hex(normalizeEmail(email))
-		raw := Gravatar{}.mustURL(t, email)
-		const prefix = "https://www.gravatar.com/avatar/"
-		if !strings.HasPrefix(raw, prefix) {
-			t.Fatalf("the URL is not on the default host: %q", raw)
-		}
-		rest := raw[len(prefix):]
-		if rest != want+".jpg?s=80&d=mp&r=g" {
-			t.Fatalf("the URL after the host is %q, want <hash>.jpg?s=80&d=mp&r=g", rest)
+		want := "https://www.gravatar.com/avatar/" + hash + ".jpg?s=80&d=mp&r=g"
+		if err != nil || raw != want {
+			t.Fatalf("URL(%q) = %q, %v; want %q", email, raw, err, want)
 		}
 	})
 }
 
-// mustURL builds the URL for an address the rule accepted, and fails the
-// test if it cannot be built.
-func (Gravatar) mustURL(t *testing.T, email string) string {
-	t.Helper()
-	raw, err := Gravatar{}.URL(email)
-	if err != nil {
-		t.Fatalf("URL rejected an address the rule accepted: %q, %v", email, err)
+// The local-part grammar is expressed as a regular expression. IDNA supplies
+// the Unicode tables; the oracle checks the A-label lengths separately.
+const atom = `(?:"(?:[^"\\]|\\.)*"|[\p{L}0-9!#$%&'*+/=?^_\x60{|}~-]+)`
+
+var emailGrammar = regexp.MustCompile(`\A` + atom + `(?:\.` + atom + `)*@([\p{L}0-9.-]+)\z`)
+var oracleIDNA = idna.New(idna.MapForLookup(), idna.StrictDomainName(true), idna.ValidateLabels(true), idna.BidiRule())
+
+func emailOracle(email string) bool {
+	if len(email) > 254 || !utf8.ValidString(email) || strings.ContainsFunc(email, unicode.IsControl) {
+		return false
 	}
-	return raw
+	parts := emailGrammar.FindStringSubmatch(email)
+	if parts == nil {
+		return false
+	}
+	domain := parts[1]
+	ascii, err := oracleIDNA.ToASCII(domain)
+	if err != nil || len(ascii) > 253 {
+		return false
+	}
+	for label := range strings.SplitSeq(ascii, ".") {
+		if len(label) == 0 || len(label) > 63 {
+			return false
+		}
+	}
+	if strings.ContainsFunc(domain, func(r rune) bool { return r > 127 }) {
+		decoded, err := oracleIDNA.ToUnicode(ascii)
+		return err == nil && strings.EqualFold(decoded, domain)
+	}
+	return true
 }
 
 // sha256Hex is the hash the URL must carry, computed here with the standard
@@ -197,29 +159,22 @@ func FuzzFallbackURL(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, value string) {
 		got, err := validateFallback(value)
-		if err != nil {
-			if !errors.Is(err, ErrInvalidFallback) || !errors.Is(err, ErrInvalidOption) {
-				t.Fatalf("validateFallback(%q) = %v, want ErrInvalidFallback", value, err)
+		want := value
+		switch value {
+		case "mm":
+			want = "mp"
+		case "mp", "identicon", "monsterid", "wavatar", "retro", "robohash", "blank", "404":
+		default:
+			u := urlOracle(value)
+			if u == nil || u.Path == "" || len(value) > 2048 {
+				if got != "" || !errors.Is(err, ErrInvalidFallback) || !errors.Is(err, ErrInvalidOption) {
+					t.Fatalf("invalid fallback %q returned %q, %v", value, got, err)
+				}
+				return
 			}
-			return
 		}
-		switch got {
-		case FallbackMysteryPerson, FallbackIdenticon, FallbackMonsterID, FallbackWavatar,
-			FallbackRetro, FallbackRobohash, FallbackBlank, FallbackNotFound:
-			return // a named default image
-		}
-		// Otherwise it is a URL, and it has to be one that is safe to send.
-		u, perr := url.Parse(got)
-		if perr != nil || u.Scheme != "http" && u.Scheme != "https" {
-			t.Fatalf("accepted %q as a URL fallback", value)
-		}
-		if u.User != nil || u.Host == "" || u.Path == "" || u.Opaque != "" {
-			t.Fatalf("accepted a fallback URL without a host and a path, or with user information: %q", value)
-		}
-		for i := range len(got) {
-			if got[i] > 0x7e || got[i] <= ' ' || got[i] == '\\' {
-				t.Fatalf("accepted a fallback URL with byte %q: %q", got[i], value)
-			}
+		if got != want || err != nil {
+			t.Fatalf("validateFallback(%q) = %q, %v; want %q", value, got, err, want)
 		}
 		// The encoded value stays one query parameter, and it round-trips:
 		// parsing the query of a built URL gives back the fallback exactly.
@@ -266,39 +221,45 @@ func FuzzBaseURL(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, raw string) {
 		base, err := validateBaseURL(raw)
-		if err != nil {
-			if !errors.Is(err, ErrInvalidBaseURL) || !errors.Is(err, ErrInvalidOption) {
-				t.Fatalf("validateBaseURL(%q) = %v, want ErrInvalidBaseURL", raw, err)
+		u := urlOracle(raw)
+		if u == nil || u.ForceQuery || u.RawQuery != "" ||
+			strings.ContainsAny(raw, "%#") || dottedIPv4(u.Hostname()) {
+			if base != "" || !errors.Is(err, ErrInvalidBaseURL) || !errors.Is(err, ErrInvalidOption) {
+				t.Fatalf("invalid base %q returned %q, %v", raw, base, err)
 			}
 			return
 		}
-		u, perr := url.Parse(base)
-		if perr != nil || u.Scheme != "http" && u.Scheme != "https" {
-			t.Fatalf("accepted %q as a base URL", raw)
+		path := u.Path
+		if !strings.HasSuffix(path, "/") {
+			path += "/"
 		}
-		if u.User != nil || u.Host == "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
-			t.Fatalf("accepted a base URL with user information, a query or a fragment: %q", raw)
+		want := u.Scheme + "://" + u.Host + (&url.URL{Path: path}).EscapedPath()
+		if base != want || err != nil {
+			t.Fatalf("validateBaseURL(%q) = %q, %v; want %q", raw, base, err, want)
 		}
-		// The digest is appended to the path as a path segment of its own, on
-		// the wire: the escaped path ends with "/" and the digest, so no
-		// percent-escape can have glued them into one segment.
 		const digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-		full := buildURL(config{baseURL: base}, digest)
-		fu, ferr := url.Parse(full)
-		if ferr != nil || fu.Host != u.Host || fu.Scheme != u.Scheme {
-			t.Fatalf("a URL built on base %q changes host or scheme: %q", raw, full)
-		}
-		if !strings.HasSuffix(fu.EscapedPath(), "/"+digest) {
-			t.Fatalf("the digest is not a path segment of its own under base %q: %q", raw, fu.EscapedPath())
-		}
-		// The base is a plain prefix as written: the input held no escape and
-		// no fragment. Characters such as "!" are escaped on the way out by
-		// the URL library, as for any URL, so it is the input that is
-		// checked, not the output.
-		if strings.Contains(raw, "%") || strings.Contains(raw, "#") {
-			t.Fatalf("base URL %q holds an escape or a fragment and was accepted", raw)
+		if full := buildURL(config{baseURL: base}, digest); full != want+digest {
+			t.Fatalf("URL on base %q = %q; want %q", raw, full, want+digest)
 		}
 	})
+}
+
+// urlOracle checks the absolute hierarchical URL shared by the two options.
+func urlOracle(raw string) *url.URL {
+	if strings.ContainsFunc(raw, func(r rune) bool { return r <= ' ' || r >= 127 || r == '\\' }) {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil ||
+		u.Opaque != "" || !hostPortOracle(u.Host) {
+		return nil
+	}
+	return u
+}
+
+func dottedIPv4(host string) bool {
+	name, dotted := strings.CutSuffix(host, ".")
+	return dotted && net.ParseIP(name).To4() != nil
 }
 
 // FuzzValidGroupName checks that a group name is either accepted whole or
@@ -398,78 +359,77 @@ func FuzzHostPort(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, hostport string) {
 		err := hostPortOK(hostport)
-		// The rule, stated independently.
-		//
-		// Split off the port first: everything after the closing bracket of a
-		// bracketed literal, or after the last colon when there is no bracket.
-		host, port := hostport, ""
-		if strings.HasPrefix(hostport, "[") {
-			if i := strings.IndexByte(hostport, ']'); i >= 0 {
-				host, port = hostport[:i+1], hostport[i+1:]
-				// After a closing bracket only a port may follow, written as
-				// ":<digits>". Anything else refuses the whole host.
-				if rest := port; rest != "" && (rest[0] != ':' || len(rest) == 1) {
-					host = "!trailing text after bracket"
-				}
-				port = strings.TrimPrefix(port, ":")
-			}
-		} else if i := strings.LastIndexByte(hostport, ':'); i >= 0 {
-			host, port = hostport[:i], hostport[i+1:]
+		if want := hostPortOracle(hostport); (err == nil) != want {
+			t.Fatalf("hostPortOK(%q) = %v; want accepted = %v", hostport, err, want)
 		}
-		// A port is absent, or 1 to 65535 written in at most five decimals.
-		// A colon with nothing after it is not an absent port: it is a refusal.
-		// A port is absent, or 1 to 65535 written in decimal digits only: a
-		// sign, a space or any other character refuses it.
-		portOK := port == "" && !strings.HasSuffix(hostport, ":")
-		if port != "" {
-			n, err := strconv.Atoi(port)
-			portOK = err == nil && isAll(port, isDecDigit) && n >= 1 && n <= 65535
+	})
+}
+
+func hostPortOracle(hostport string) bool {
+	// The rule, stated independently.
+	//
+	// Split off the port first: everything after the closing bracket of a
+	// bracketed literal, or after the last colon when there is no bracket.
+	host, port := hostport, ""
+	if strings.HasPrefix(hostport, "[") {
+		if i := strings.IndexByte(hostport, ']'); i >= 0 {
+			host, port = hostport[:i+1], hostport[i+1:]
+			// After a closing bracket only a port may follow, written as
+			// ":<digits>". Anything else refuses the whole host.
+			if rest := port; rest != "" && (rest[0] != ':' || len(rest) == 1) {
+				host = "!trailing text after bracket"
+			}
+			port = strings.TrimPrefix(port, ":")
 		}
-		// A colon in a host is only allowed inside brackets; url.Parse refuses
-		// an authority like "0::A" before this rule ever sees it.
-		hostOK := host != "" && (strings.HasPrefix(host, "[") || !strings.Contains(host, ":"))
-		switch {
-		case !hostOK:
-			// already refused above
-		case strings.HasPrefix(host, "["):
-			// A bracketed literal holds an IPv6 address and no zone.
-			inner := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
-			hostOK = strings.HasSuffix(host, "]") && !strings.Contains(inner, "%") &&
-				net.ParseIP(inner) != nil && strings.Contains(inner, ":")
-		case net.ParseIP(strings.TrimSuffix(host, ".")) != nil && strings.Count(strings.TrimSuffix(host, "."), ".") == 3 &&
-			isAll(strings.ReplaceAll(strings.TrimSuffix(host, "."), ".", ""), isDecDigit):
-			// A dotted-decimal IPv4 address, each part below 256.
-			for _, part := range strings.Split(strings.TrimSuffix(host, "."), ".") {
-				if part == "" || len(part) > 1 && part[0] == '0' || len(part) == 3 && part > "255" || len(part) > 3 {
-					hostOK = false
-				}
-			}
-		default:
-			// Otherwise a DNS name: labels of ASCII letters, digits and
-			// hyphens, none empty, none starting or ending with a hyphen,
-			// at most 63 bytes each, and the last label not a number.
-			name := strings.TrimSuffix(host, ".")
-			// Anything that is not an ASCII letter, a digit, a hyphen or a dot
-			// refuses the name, control characters included.
-			hostOK = name != "" && len(name) <= 253 && isAll(strings.ReplaceAll(name, ".", ""), func(c byte) bool {
-				return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
-			})
-			for _, label := range strings.Split(name, ".") {
-				if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-					hostOK = false
-				}
-			}
-			if hostOK && whatwgEndsInNumber(name) {
+	} else if i := strings.LastIndexByte(hostport, ':'); i >= 0 {
+		host, port = hostport[:i], hostport[i+1:]
+	}
+	// A port is absent, or 1 to 65535 in decimal. Leading zeros are allowed.
+	// A colon without a port is refused.
+	portOK := port == "" && !strings.HasSuffix(hostport, ":")
+	if port != "" {
+		n, err := strconv.Atoi(port)
+		portOK = err == nil && isAll(port, isDecDigit) && n >= 1 && n <= 65535
+	}
+	// A colon in a host is only allowed inside brackets; url.Parse refuses
+	// an authority like "0::A" before this rule ever sees it.
+	hostOK := host != "" && (strings.HasPrefix(host, "[") || !strings.Contains(host, ":"))
+	switch {
+	case !hostOK:
+		// already refused above
+	case strings.HasPrefix(host, "["):
+		// A bracketed literal holds an IPv6 address and no zone.
+		inner := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+		hostOK = strings.HasSuffix(host, "]") && !strings.Contains(inner, "%") &&
+			net.ParseIP(inner) != nil && strings.Contains(inner, ":")
+	case net.ParseIP(strings.TrimSuffix(host, ".")) != nil && strings.Count(strings.TrimSuffix(host, "."), ".") == 3 &&
+		isAll(strings.ReplaceAll(strings.TrimSuffix(host, "."), ".", ""), isDecDigit):
+		// A dotted-decimal IPv4 address, each part below 256.
+		for _, part := range strings.Split(strings.TrimSuffix(host, "."), ".") {
+			if part == "" || len(part) > 1 && part[0] == '0' || len(part) == 3 && part > "255" || len(part) > 3 {
 				hostOK = false
 			}
 		}
-		if portOK && hostOK && err != nil {
-			t.Fatalf("refused %q, which the rule accepts: %v", hostport, err)
+	default:
+		// Otherwise a DNS name: labels of ASCII letters, digits and
+		// hyphens, none empty, none starting or ending with a hyphen,
+		// at most 63 bytes each, and the last label not a number.
+		name := strings.TrimSuffix(host, ".")
+		// Anything that is not an ASCII letter, a digit, a hyphen or a dot
+		// refuses the name, control characters included.
+		hostOK = name != "" && len(name) <= 253 && isAll(strings.ReplaceAll(name, ".", ""), func(c byte) bool {
+			return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
+		})
+		for _, label := range strings.Split(name, ".") {
+			if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+				hostOK = false
+			}
 		}
-		if (!portOK || !hostOK) && err == nil {
-			t.Fatalf("accepted %q, which the rule refuses", hostport)
+		if hostOK && whatwgEndsInNumber(name) {
+			hostOK = false
 		}
-	})
+	}
+	return portOK && hostOK
 }
 
 // whatwgEndsInNumber is the URL standard's "ends in a number" checker,

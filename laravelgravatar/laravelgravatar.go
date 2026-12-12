@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/bowerbird-si/laravel-go-gravatar"
+	"github.com/bowerbird-si/laravel-go-gravatar/laravelgravatar/internal/envhash"
 	"go.laravel.com"
 	"go.laravel.com/config"
 )
@@ -294,14 +295,11 @@ func optionsFromEnv(env *config.Env) ([]gravatar.Option, error) {
 	}
 
 	if raw, ok := env.Lookup("GRAVATAR_HASH"); ok {
-		switch strings.ToLower(raw) {
-		case "sha256":
-			opts = append(opts, gravatar.HashAlgorithm(gravatar.SHA256))
-		case "md5":
-			opts = append(opts, gravatar.HashAlgorithm(gravatar.MD5))
-		default:
-			return nil, fmt.Errorf("%w: GRAVATAR_HASH must be sha256 or md5", gravatar.ErrInvalidOption)
+		opt, err := envhash.Option(raw)
+		if err != nil {
+			return nil, err
 		}
+		opts = append(opts, opt)
 	}
 
 	if raw, ok := env.Lookup("GRAVATAR_TIMEOUT"); ok {

@@ -18,6 +18,8 @@ design is shared with the Rust port of the same PHP package; this file is about 
   one else.
 - **The application's network.** A request to a host of the configuration's choosing must not become a
   way to reach an address the application did not intend.
+- **Avatar-existence information.** The result can disclose whether an address has a visible avatar.
+- **Service availability.** A caller waiting on an avatar probe shares its latency and failures.
 
 ## Trust boundaries
 
@@ -29,7 +31,8 @@ design is shared with the Rust port of the same PHP package; this file is about 
 | `GRAVATAR_*` environment variables | The deployment | Trusted configuration |
 | `BaseURL` | The application's code | Trusted, and it chooses the destination |
 | `HTTPClient` | The application's code | Trusted, and it sets the request policy |
-| Gravatar's response status | A third party on the network | Untrusted |
+| Gravatar's response status, headers and bytes | Gravatar, a proxy or another network peer | Untrusted |
+| Environment proxy configuration | The deployment | Trusted routing and a destination that can see plaintext HTTP probes |
 
 Untrusted means malformed or hostile input must be refused without side effects. Trusted configuration
 is the operator's responsibility: the package validates its shape, and documents what a wrong value
