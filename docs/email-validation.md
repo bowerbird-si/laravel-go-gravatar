@@ -62,8 +62,8 @@ domain labels. Go follows RFC 5322 in both:
 ### Accepted by both
 
 A quoted space, `@` or combining mark; the unquoted punctuation ``!#$%&'*+-/=?^_`{|}~``; non-ASCII
-letters, in the local part and in the domain; an empty quoted local part; a quoted string that ends the
-local part after an unquoted atom; an uppercase address.
+letters, in the local part and in the domain; an empty quoted local part; a dot-separated quoted string
+that ends the local part after an unquoted atom, such as `a."b"@example.com`; an uppercase address.
 
 ## Before hashing
 
