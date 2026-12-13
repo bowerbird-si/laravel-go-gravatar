@@ -6,6 +6,14 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-13
+
+### Changed
+
+- Sync 13 email-validation cases from the shared PHP suite for `creativeorange/gravatar` 1.0.26.
+  The 417 fixtures cover IDNA double hyphens, a quoted emoji, em spaces and control characters.
+- Upgrade the package kit to v0.3.21.
+
 ## [0.2.1] - 2026-12-12
 
 ### Fixed

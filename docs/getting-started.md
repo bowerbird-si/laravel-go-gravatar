@@ -5,7 +5,7 @@ This page installs the module, builds a first avatar URL and checks whether an a
 ## Install
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar@v0.2.0
+go get github.com/bowerbird-si/laravel-go-gravatar@latest
 ```
 
 ## Build a URL

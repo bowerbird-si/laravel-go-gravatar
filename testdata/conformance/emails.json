@@ -1059,6 +1059,19 @@
             }
         },
         {
+            "id": "email-quoted-emoji-local",
+            "description": "A quoted local part containing an emoji code point.",
+            "input": {
+                "op": "get",
+                "email": "\"😀\"@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
             "id": "email-php-rejects-emoji-domain",
             "description": "Emoji IDN domain is rejected by Egulias.",
             "input": {
@@ -1095,6 +1108,58 @@
                 "ok": true,
                 "php_type": "string",
                 "value": "https://www.gravatar.com/avatar/f25ac28347b8eba0117125e37dd7727843920a754d1d20172e86eadf7e33ca7f.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-em-space-leading",
+            "description": "An em space (U+2003) before the address.",
+            "input": {
+                "op": "get",
+                "email": " user@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/62fe89fd94167d64db0f8dda3432e83253e30ef5c8e3ed9de3eabde6b51acbfd.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-em-space-trailing",
+            "description": "An em space (U+2003) after the address.",
+            "input": {
+                "op": "get",
+                "email": "user@example.com "
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/796bca5d536803b93666c7418b737559ccf30cf349ec370855e8079dd88ed93a.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-em-space-in-local",
+            "description": "An em space (U+2003) between characters of the unquoted local part.",
+            "input": {
+                "op": "get",
+                "email": "us er@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/72d1622d461680ee385902d21f77354fae5ae3a4314c7ec16f4d629fc69bd2bf.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-em-space-in-domain",
+            "description": "An em space (U+2003) within a domain label.",
+            "input": {
+                "op": "get",
+                "email": "user@exam ple.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/cb39aebc22395f82b6efad7bb27dd094b8795252b8e0fcab9e97b80347298af8.jpg?s=80&d=mp&r=g"
             }
         },
         {
@@ -1524,6 +1589,97 @@
                 "ok": false,
                 "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
                 "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-unquoted-tab-local",
+            "description": "A horizontal tab within an unquoted local part.",
+            "input": {
+                "op": "get",
+                "email": "a\tb@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-unquoted-cr-local",
+            "description": "A carriage return within an unquoted local part.",
+            "input": {
+                "op": "get",
+                "email": "a\rb@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-unquoted-lf-local",
+            "description": "A line feed within an unquoted local part.",
+            "input": {
+                "op": "get",
+                "email": "a\nb@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-unquoted-esc-local",
+            "description": "An ESC control character within an unquoted local part.",
+            "input": {
+                "op": "get",
+                "email": "a\u001bb@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-unquoted-del-local",
+            "description": "A DEL control character within an unquoted local part.",
+            "input": {
+                "op": "get",
+                "email": "ab@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-unquoted-nel-local",
+            "description": "A next-line control character (U+0085) within an unquoted local part.",
+            "input": {
+                "op": "get",
+                "email": "ab@example.com"
+            },
+            "php": {
+                "ok": false,
+                "error_class": "Creativeorange\\Gravatar\\Exceptions\\InvalidEmailException",
+                "error_message": "Please specify a valid email address"
+            }
+        },
+        {
+            "id": "email-quoted-escaped-tab-local",
+            "description": "A backslash followed by a horizontal tab in a quoted local part.",
+            "input": {
+                "op": "get",
+                "email": "\"a\\\tb\"@example.com"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/c5c061e0f0084ef70f3631c4c459a720f6abf78d71b36639b25d1e0d04e5f3cb.jpg?s=80&d=mp&r=g"
             }
         },
         {
@@ -2447,6 +2603,19 @@
                 "ok": true,
                 "php_type": "string",
                 "value": "https://www.gravatar.com/avatar/30af4d69b425ded153d726d41529f8f916eff02b616f1dd7abcbf8f044ca5eeb.jpg?s=80&d=mp&r=g"
+            }
+        },
+        {
+            "id": "email-double-hyphen-third-and-fourth",
+            "description": "Domain label with hyphens in positions three and four.",
+            "input": {
+                "op": "get",
+                "email": "user@ab--cd.example"
+            },
+            "php": {
+                "ok": true,
+                "php_type": "string",
+                "value": "https://www.gravatar.com/avatar/8ebfff33c340ceb4065f41eb77466b29fbaa15fbafaafde89d92089d3b2c0aa7.jpg?s=80&d=mp&r=g"
             }
         },
         {

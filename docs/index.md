@@ -15,8 +15,6 @@ url, err := g.URL(email)
 // https://secure.gravatar.com/avatar/<hash>.jpg?s=200&d=mp&r=g
 ```
 
-Install version 0.2.0.
-
 | If you want to… | Read |
 | --- | --- |
 | Install the package and build your first URL | [Getting started](getting-started.md) |

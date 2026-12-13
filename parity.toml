@@ -13,12 +13,12 @@ url = "https://github.com/brainpink/gravatar"
 # copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
 # There is no [environment] or [regenerate] here: the follower inherits both from the owner.
 [fixtures]
-count = 404
-source = "github.com/bowerbird-si/laravel-rust-gravatar@7de31514ff7af9db2779a6e71ec713f9d23a49de:conformance/fixtures"
+count = 417
+source = "github.com/bowerbird-si/laravel-rust-gravatar@b1b22fbbe70f97991fc161d60b2a77f2f34613ec:conformance/fixtures"
 path = "testdata/conformance"
 [parity]
 level = "full"
-verified = 2026-12-05
+verified = 2026-12-13
 
 [[ability]]
 id = "gravatar.get"
@@ -400,7 +400,7 @@ tests = [
 id = "gravatar.email.validate"
 upstream = "checkEmail(): Laravel's required|email rule with egulias/email-validator"
 status = "diverged"
-reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, and neither rule is a subset of the other. Go refuses what PHP lets through: an embedded NUL byte, a backslash-escaped tab inside quotes, an empty quoted string glued to an atom, comments, a backslash-escaped @, domain literals, non-letter Unicode, a domain label with a hyphen in the third or fourth position, and a no-break, em or ideographic space around the address. Go accepts what PHP's lexer cannot parse: a quoted string anywhere among the atoms so long as it starts one, a quoted string ending in an escaped backslash, a quoted emoji, and a 63-byte domain label that follows another (egulias/EmailValidator#417). Every case was checked against PHP 8.5.12."
+reason = "Laravel's rule only asks whether egulias/email-validator's parser finds no error, and neither rule is a subset of the other. Go refuses what PHP lets through: an embedded NUL byte, a backslash-escaped tab inside quotes, an empty quoted string glued to an atom, comments, a backslash-escaped @, domain literals, non-letter Unicode, a non-punycode domain label with hyphens in positions three and four, a no-break or ideographic space around the address, and an em space around the address or inside it outside quotes. Go accepts what PHP's lexer cannot parse: a quoted string anywhere among the atoms so long as it starts one, a quoted string ending in an escaped backslash, a quoted emoji, and a 63-byte domain label that follows another (egulias/EmailValidator#417). Every case was checked against PHP 8.5.12."
 core = true
 tests = [
   "email_test.go::TestEmailValidation",
@@ -410,6 +410,19 @@ tests = [
   "testdata/conformance/emails.json#email-php-accepts-domain-literal-ipv4",
   "testdata/conformance/emails.json#email-php-accepts-rfc-comment-local",
   "testdata/conformance/emails.json#email-egulias-417-63-then-63",
+  "testdata/conformance/emails.json#email-double-hyphen-third-and-fourth",
+  "testdata/conformance/emails.json#email-quoted-emoji-local",
+  "testdata/conformance/emails.json#email-em-space-leading",
+  "testdata/conformance/emails.json#email-em-space-trailing",
+  "testdata/conformance/emails.json#email-em-space-in-local",
+  "testdata/conformance/emails.json#email-em-space-in-domain",
+  "testdata/conformance/emails.json#email-quoted-escaped-tab-local",
+  "testdata/conformance/emails.json#email-unquoted-tab-local",
+  "testdata/conformance/emails.json#email-unquoted-cr-local",
+  "testdata/conformance/emails.json#email-unquoted-lf-local",
+  "testdata/conformance/emails.json#email-unquoted-esc-local",
+  "testdata/conformance/emails.json#email-unquoted-del-local",
+  "testdata/conformance/emails.json#email-unquoted-nel-local",
 ]
 
 [[ability]]

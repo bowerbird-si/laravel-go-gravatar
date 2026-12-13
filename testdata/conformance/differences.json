@@ -567,6 +567,69 @@
       }
     },
     {
+      "case": "emails.json#email-double-hyphen-third-and-fourth",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a domain label with hyphens in positions three and four; strict IDNA rejects it.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-quoted-emoji-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias rejects the quoted emoji; the ports accept it inside a quoted local part.",
+      "php": "rejects the address",
+      "port": {
+        "url": "https://www.gravatar.com/avatar/cec9e2184f5486089828c3962979e526a1a1aad827a9d6f59bc1e786f1f37494.jpg?s=80&d=mp&r=g"
+      }
+    },
+    {
+      "case": "emails.json#email-em-space-leading",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a leading em space; the ports reject it in the unquoted local part.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-em-space-trailing",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a trailing em space; the ports reject it in the domain.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-em-space-in-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an em space in an unquoted local part; the ports reject it as whitespace.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-em-space-in-domain",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts an em space within a domain label; the ports reject it in the domain.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
+      "case": "emails.json#email-quoted-escaped-tab-local",
+      "ability": "gravatar.email.validate",
+      "reason": "Egulias accepts a backslash-escaped tab in a quoted local part; the ports reject control characters even inside quotes.",
+      "php": "accepts the address",
+      "port": {
+        "error": "invalid-email"
+      }
+    },
+    {
       "case": "emails.json#email-php-rejects-emoji-local",
       "ability": "gravatar.email.validate",
       "reason": "Egulias rejects emoji; the framework's rule accepts them as international characters.",

@@ -33,7 +33,8 @@ refuses. Every case below was run through PHP 8.5.12 with Laravel 13.45 and thro
 ### PHP accepts, Go refuses
 
 - **Some whitespace around the address**: a no-break space (U+00A0), an em space (U+2003) or an
-  ideographic space (U+3000), before or after it. An ASCII space or a tab fails in both.
+  ideographic space (U+3000), before or after it. PHP also accepts an em space in an unquoted
+  local part or inside a domain label. An ASCII space or a tab around the address fails in both.
 - **An embedded NUL byte or a backslash-escaped tab inside quotes.** Both validators reject the
   tested unquoted tab, CR, LF, ESC, DEL and U+0085 cases.
 - **An empty quoted string glued to an atom**, as in `a""@example.com`. Go requires the quoted
@@ -43,8 +44,8 @@ refuses. Every case below was run through PHP 8.5.12 with Laravel 13.45 and thro
   backslash before an ordinary character fails in both.
 - **Domain literals**: `postmaster@[127.0.0.1]`, `a@[IPv6:2001:db8::1]`.
 - **Non-letter Unicode**: fullwidth digits, and the dot alternatives `。｡．·․`.
-- **A domain label with a hyphen in the third or fourth position**, such as `ab--cd`. Go converts the
-  domain to its ASCII form with IDNA, whose stricter rules refuse that label.
+- **A domain label with hyphens in positions three and four**, such as `ab--cd`. Go rejects that
+  label under IDNA. Both validators accept `b--c`, whose hyphens are in positions two and three.
 
 ### Go accepts, PHP refuses
 
@@ -77,7 +78,7 @@ lowercases ASCII letters only and leaves every other character as it is.
 | `EXAMPLE.COM` | `example.com` |
 
 Validation runs before that trim, and it refuses what PHP's rule lets through: an address with a
-no-break or ideographic space around it fails here and passes in PHP. Trim user input with
+no-break, em or ideographic space around it fails here and passes in PHP. Trim user input with
 `strings.TrimSpace` if you want to accept it as PHP does.
 
 Next: [Checking that an avatar exists](exists.md).

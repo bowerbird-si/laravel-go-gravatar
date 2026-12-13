@@ -1,7 +1,7 @@
 # laravel-go-gravatar
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-gravatar) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-gravatar/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20404%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-gravatar/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-gravatar/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-gravatar) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-gravatar/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20417%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`creativeorange/gravatar`](https://github.com/brainpink/gravatar): build Gravatar avatar URLs
@@ -12,12 +12,10 @@ for Go.
 It follows creativeorange/gravatar 1.0.26, and its tests compare the output with fixtures that the PHP
 package generates. Where it differs from PHP, it says so below.
 
-**Status:** alpha, version 0.2.0.
-
 ## Quick start
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar@v0.2.0
+go get github.com/bowerbird-si/laravel-go-gravatar@latest
 ```
 
 ```go
@@ -90,7 +88,7 @@ Follows [creativeorange/gravatar](https://github.com/brainpink/gravatar) 1.0.26 
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 32 | 14 | 18 | 0 | 404 | 2026-12-05 |
+| full | 32 | 14 | 18 | 0 | 417 | 2026-12-13 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-gravatar/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
@@ -128,7 +126,8 @@ A 404 also covers an avatar that exists but is rated above the configured maximu
   `required|email` rule, which only asks whether `egulias/email-validator`'s parser finds no error.
   PHP accepts an embedded NUL byte, a backslash-escaped tab inside quotes, `a""@example.com`, comments
   such as `a(b)c`, a backslash-escaped `@`, domain literals, fullwidth digits, dot alternatives, a
-  label such as `ab--cd` and some Unicode spaces around the address. See [Email validation](docs/email-validation.md)
+  label with hyphens in positions three and four such as `ab--cd`, and some Unicode spaces,
+  including an em space in an unquoted local part or domain label. See [Email validation](docs/email-validation.md)
   for the exact cases.
 - **More permissive on what PHP's lexer cannot parse.** PHP cannot parse a quoted string that does not
   end the local part, and has a bug with long labels. Go follows the RFC, so it accepts a quoted string
@@ -197,7 +196,7 @@ server, `HTTPClient` to send `Exists` through your own client, and `Timeout` to 
 ## Installation and configuration
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-gravatar@v0.2.0
+go get github.com/bowerbird-si/laravel-go-gravatar@latest
 ```
 
 The [guide](docs/index.md) covers [getting started](docs/getting-started.md), [options](docs/options.md),
@@ -247,7 +246,7 @@ the app at startup with `ErrInvalidOption`.
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-49 tests · 404 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
+49 tests · 417 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
@@ -270,6 +269,6 @@ in [NOTICE](NOTICE). Email domains are checked with
 
 ## Status and licence
 
-Maintenance status: active. Version 0.2.0, an alpha, under the [MIT licence](LICENSE).
+The package is in alpha, actively maintained and available under the [MIT licence](LICENSE).
 
 Community package, not affiliated with Laravel.
