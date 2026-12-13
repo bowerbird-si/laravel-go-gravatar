@@ -51,9 +51,8 @@ than that. It must:
 - be ASCII only: percent-encode other characters;
 - be at most 2048 bytes.
 
-Anything else is `gravatar.ErrInvalidFallback`. PHP's fluent `fallback()` checks less: its URL check
-also accepts `javascript:`, `file:`, `ftp:`, user information and malformed URLs. A fallback set in PHP's
-configuration skips the check altogether.
+A fallback URL must be http or https, with a host and a path and no user information; any other value is
+`gravatar.ErrInvalidFallback`.
 
 ### What Gravatar does with a URL fallback
 

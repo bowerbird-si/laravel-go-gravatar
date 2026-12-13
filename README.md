@@ -145,22 +145,17 @@ PHP 8.5.12.
 
 ### Options
 
-- **Fallback is a closed list, checked in one place.** PHP's fluent `fallback()` runs its own check: it
-  silently ignores a value it doesn't recognise, rejects `'404'`, and its URL check accepts
-  `javascript:`, `file:`, `ftp:`, user information and malformed URLs. A fallback set in the
-  configuration skips even that and is sent as it is, so `mm` stays `mm`. Go's `Fallback` accepts the seven
-  Gravatar default images (`mm` becomes `mp`), `404`, or an `http`/`https` URL with a host and a path;
-  anything else, including `""`, is `ErrInvalidFallback`. Gravatar has added default images since, such
-  as `initials` and `color`; Go rejects them, so use a URL fallback instead. See
-  [Fallbacks](docs/fallbacks.md).
+- **Fallback is a closed list, checked in one place.** Go's `Fallback` accepts the seven
+  Gravatar default images (`mm` becomes `mp`), `404`, or a fallback URL. A fallback URL must be http or
+  https, with a host and a path and no user information; any other value is an error
+  (`ErrInvalidFallback`). Gravatar has added default images since, such as `initials` and `color`; Go
+  rejects them, so use a URL fallback instead. See [Fallbacks](docs/fallbacks.md).
 - **Size.** PHP sends any integer. `Size` takes 0, which leaves `s` out, or 1 to 2048; anything else is
   `ErrInvalidSize`.
 - **Rating.** PHP silently drops an unknown rating such as `PG` and turns `true` into `r=1`. `MaxRating`
   takes exactly `g`, `pg`, `r` or `x`, or `""` to leave `r` out; anything else is `ErrInvalidRating`.
-- **Extension.** PHP appends any string to the URL path, so `.png` became `..png` and a crafted value
-  could add path segments or a query string. `Extension` takes `jpg`, `jpeg`, `png`, `gif` or `webp` in
-  any case and writes it in lower case, or `""` to leave it out; a leading dot or anything else is
-  `ErrInvalidExtension`.
+- **Extension.** Extension accepts `jpg`, `jpeg`, `png`, `gif` and `webp` (in any case, written in lower
+  case), or `""` to leave it out; a leading dot or anything else is `ErrInvalidExtension`.
 - **Empty query.** PHP always writes `?`, even with no parameters. A Go URL with no parameters has no
   `?`: it ends at the extension, or at the hash when the extension is left out too.
 - **Booleans.** PHP turns `secure` and `forceDefault` on only for the literal `true`: `1` and `'true'`

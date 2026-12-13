@@ -231,9 +231,9 @@ tests = [
 
 [[ability]]
 id = "gravatar.fallback.url.scheme"
-upstream = "filter_var(FILTER_VALIDATE_URL) accepts file, ftp and custom schemes, user information and malformed path escaping"
+upstream = "Fallback URL validation"
 status = "diverged"
-reason = "filter_var(FILTER_VALIDATE_URL) accepts file, ftp and custom schemes, user information and malformed path escaping, so a configured fallback can be javascript: or file: or carry a password. Fallback accepts only http and https URLs with a host and a path, without user information, whitespace, control characters or non-ASCII bytes."
+reason = "A fallback URL must be http or https, with a host and a path and no user information; any other value is an error."
 core = true
 tests = [
   "gravatar_test.go::TestInvalidOptions",
@@ -322,9 +322,9 @@ tests = [
 
 [[ability]]
 id = "gravatar.config.force-extension.strict"
-upstream = "PHP adds any string to the URL path as it is given, so '.png' became '..png'"
+upstream = "Extension option validation"
 status = "diverged"
-reason = "PHP adds any string to the URL path as it is given, so .png became ..png and a value with it could add path segments or a query string. Extension accepts jpg, jpeg, png, gif and webp in any case and writes them in lower case, or an empty value that leaves the extension out."
+reason = "Extension accepts jpg, jpeg, png, gif and webp."
 core = false
 tests = [
   "options_test.go::TestOptionErrorSentinels",
